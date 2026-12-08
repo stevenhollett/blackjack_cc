@@ -2,7 +2,7 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.2.0`
+**Version**: `0.3.0`
 
 ## Live Demo / GitHub Pages
 
@@ -25,9 +25,12 @@ The app is configured for GitHub Pages at:
 4. **Basic Strategy & Illustrious 18 Drill**
    - Filterable flashcards (`All`, `Hard Totals`, `Soft Totals`, `Pairs`, `Illustrious 18 & Fab 4 Deviations`) with instant coaching explanations and keyboard shortcuts (`H`, `S`, `D`, `P`, `R`, `Y`, `N`).
 5. **Live Playable Blackjack Table Trainer**
-   - Configurable 1/2/6/8-deck shoe, S17/H17, Late Surrender, unit size (`$10` / `$25`), toggleable Illustrious 18 coaching, and 3 Count HUD modes (`Show HUD`, `Peek (C)`, and `Exam Mode` with spot-checks every 4 hands).
-   - Full multi-hand split support (up to 4 hands, split Aces), 3:2 natural Blackjack, Insurance, and real-time Bet Spread & Strategy coaching.
-   - Persistent `localStorage` stats tracking accuracy, streaks, best 1-deck speed, and bankroll.
+   - Configurable 1/2/6/8-deck shoe, S17/H17, Late Surrender, unit size (`$10` / `$25`), `1–12` or `1–6` bet spread profiles, and toggleable Illustrious 18 deviations.
+   - **Basic Strategy Mode & Strategy Chart**: Toggleable misplay coaching banner showing the recommended play on mistakes, plus a rule-matched Basic Strategy & Bet Sizing Strategy chart drawer that highlights the active spot.
+   - **Hide Count & Self-Test**: Mask the Live Count HUD and discard-tray numbers to keep count mentally and submit Running/True Count checks anytime (`Check Count` or `Peek (C)`).
+   - **Bet Sizing Mode**: Advises on favourable vs. unfavourable counts and alerts when you under-bet positive shoes or over-bet neutral/negative counts.
+   - **Misplayed Hands & Bet History**: Persistent log of misplayed hands and mis-bets with card visuals, count context, recurring-leak summary, and one-click chart inspection.
+   - Full multi-hand split support (up to 4 hands, split Aces), 3:2 natural Blackjack, Insurance, and persistent `localStorage` stats tracking accuracy, streaks, best 1-deck speed, and bankroll.
 
 ## Development & Verification
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  evaluateBetDecision,
   getDecksRemaining,
   getExactTrueCount,
   getHiLoTag,
@@ -60,5 +61,43 @@ describe('counting', () => {
     expect(getRecommendedBetUnits(4).units).toBe(8);
     expect(getRecommendedBetUnits(5).units).toBe(12);
     expect(getRecommendedBetUnits(8).units).toBe(12);
+  });
+
+  it('supports conservative 1-6 spread and evaluates favourable vs unfavourable bet decisions', () => {
+    expect(getRecommendedBetUnits(3, 'conservative-1-6').units).toBe(3);
+    expect(getRecommendedBetUnits(5, 'conservative-1-6').units).toBe(6);
+
+    const unfavOverbet = evaluateBetDecision({
+      betUnits: 4,
+      trueCount: -3,
+      runningCount: -9,
+      decksRemaining: 3,
+    });
+    expect(unfavOverbet.isOptimal).toBe(false);
+    expect(unfavOverbet.regime).toBe('unfavourable');
+    expect(unfavOverbet.errorType).toBe('overbet_unfavourable');
+    expect(unfavOverbet.recommendedUnits).toBe(1);
+    expect(unfavOverbet.maskedDetail).not.toContain('-9');
+
+    const favUnderbet = evaluateBetDecision({
+      betUnits: 1,
+      trueCount: 4,
+      runningCount: 12,
+      decksRemaining: 3,
+    });
+    expect(favUnderbet.isOptimal).toBe(false);
+    expect(favUnderbet.regime).toBe('favourable');
+    expect(favUnderbet.errorType).toBe('underbet_favourable');
+    expect(favUnderbet.recommendedUnits).toBe(8);
+
+    const favOptimal = evaluateBetDecision({
+      betUnits: 4,
+      trueCount: 4,
+      runningCount: 8,
+      decksRemaining: 2,
+      profile: 'conservative-1-6',
+    });
+    expect(favOptimal.isOptimal).toBe(true);
+    expect(favOptimal.errorType).toBe('none');
   });
 });

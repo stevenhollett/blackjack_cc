@@ -37,6 +37,10 @@ export function App() {
     recordTablePlay,
     recordTableSpotCheck,
     recordTableSettlement,
+    addMistakeRecord,
+    removeMistakeRecord,
+    clearMistakeHistory,
+    updatePreferences,
     resetBankroll,
     resetStats,
   } = useTrainerStats();
@@ -113,7 +117,11 @@ export function App() {
           <StrategyDrillView
             accuracy={stats.strategyAccuracy}
             deviationAccuracy={stats.deviationAccuracy}
+            mistakeHistory={stats.mistakeHistory}
             onRecord={recordStrategyDrill}
+            onAddMistake={addMistakeRecord}
+            onRemoveMistake={removeMistakeRecord}
+            onClearMistakes={clearMistakeHistory}
           />
         )}
 
@@ -124,6 +132,15 @@ export function App() {
             playAccuracy={stats.tablePlayAccuracy}
             betAccuracy={stats.tableBetAccuracy}
             spotCheckAccuracy={stats.tableSpotCheckAccuracy}
+            mistakeHistory={stats.mistakeHistory}
+            basicStrategyCoachEnabled={stats.basicStrategyCoachEnabled}
+            betSizingCoachEnabled={stats.betSizingCoachEnabled}
+            countHidden={stats.countHidden}
+            betSpreadProfile={stats.betSpreadProfile}
+            onUpdatePreferences={updatePreferences}
+            onAddMistake={addMistakeRecord}
+            onRemoveMistake={removeMistakeRecord}
+            onClearMistakes={clearMistakeHistory}
             onRecordBet={recordTableBet}
             onRecordPlay={recordTablePlay}
             onRecordSpotCheck={recordTableSpotCheck}
@@ -135,7 +152,7 @@ export function App() {
 
       <footer className="app-footer">
         <span>CountEdge • Hi-Lo Advantage Play Trainer</span>
-        <span className="version-badge mono">v0.2.0</span>
+        <span className="version-badge mono">v0.3.0</span>
       </footer>
     </div>
   );

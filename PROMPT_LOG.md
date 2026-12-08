@@ -27,3 +27,19 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Added `.github/workflows/deploy.yml` to run `npm ci`, `npm run test`, `npm run build`, and deploy `./dist` to GitHub Pages.
   3. Bumped semantic version to `0.2.0` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`.
   4. Verified `npm run test` and `npm run build` (`dist/index.html` relative `./assets/` paths) and published both `main` and `gh-pages` branches to `git@github.com:stevenhollett/blackjack_cc.git`.
+
+### Turn 3: Add Basic Strategy & Bet Sizing Modes, Strategy Chart, Count Self-Test & Misplay History (`v0.3.0`)
+- **Prompt**:
+  > New features to add:
+  > - add a basic strategy learning mode that can be turned on that tells the user the recommended play when they misplay
+  > - add a basic strategy chart that can be shown
+  > - allow the user to hide the count so they can test themselves to see if they've kept it correctly
+  > - add some strategy when it comes to bet size on favourable (and unfavourable) counts. like basic strategy, have an option to inform the user when they have mis-bet given the count
+  > - keep a history of misplayed hands so the user can review
+- **Actions Taken**:
+  1. Extended `src/engine/counting.ts` with `BetSpreadProfile` (`1–12` standard and `1–6` conservative), unfavourable/neutral/favourable regime guidance, `evaluateBetDecision`, and `BET_STRATEGY_GUIDE_ROWS`.
+  2. Updated `src/engine/strategy.ts` to distinguish S17 vs H17 soft charts accurately and added `getEffectiveCharts`, `getChartHighlightTarget`, and tactical coaching explanations.
+  3. Added persistent `mistakeHistory` and learning mode preferences to `src/state/useTrainerStats.ts`.
+  4. Built `StrategyChartPanel.tsx` (rule-matched Basic Strategy matrices with active spot highlight, Bet Sizing Strategy guide, and Illustrious 18 reference) and `MistakeHistoryPanel.tsx` (Misplayed Hands, Mis-Bets, top recurring leaks, and Chart inspection).
+  5. Upgraded `BlackjackTableView.tsx` and `StrategyDrillView.tsx` with toggleable Basic Strategy Mode & Bet Sizing Mode alerts, `Hide Count` + inline `Test Your Count` self-check, Strategy Chart drawer, and Misplayed Hands review.
+  6. Added unit and React Testing Library UI integration tests (`TableLearningFeatures.test.tsx`), verified `npm run test` and `npm run build`, bumped version to `0.3.0`, and pushed `main` and `gh-pages` to GitHub.

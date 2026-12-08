@@ -1,0 +1,89 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import * as shoeModule from '../engine/shoe';
+import { Card } from '../engine/types';
+
+function makeOrderedShoe(): Card[] {
+  // Deal order: p1, d1, p2, d2, then plenty of filler cards
+  const riggedTop: Card[] = [
+    { id: 'rig-p1', rank: '10', suit: 'spades' },
+    { id: 'rig-d1', rank: '9', suit: 'clubs' },
+    { id: 'rig-p2', rank: '6', suit: 'hearts' },
+    { id: 'rig-d2', rank: '8', suit: 'diamonds' },
+  ];
+  const base = shoeModule.createDeck(0);
+  const shoe: Card[] = [...riggedTop];
+  for (let i = 0; i < 6; i++) {
+    shoe.push(...base.map((c, idx) => ({ ...c, id: `pad-${i}-${idx}` })));
+  }
+  return shoe;
+}
+
+describe('Blackjack Table Learning Features', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.spyOn(shoeModule, 'createShoe').mockImplementation(() => makeOrderedShoe());
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('supports basic strategy mode misplay tips, strategy chart, count hiding self-test, bet sizing alerts, and misplayed hands history', () => {
+    render(<App />);
+
+    // Navigate to Blackjack Table
+    fireEvent.click(screen.getByRole('button', { name: /Blackjack Table/i }));
+
+    // 1. Toggle Hide Count and test self-check
+    fireEvent.click(screen.getAllByRole('button', { name: /Hide Count/i })[0]);
+    expect(screen.getByText(/Count Self-Test/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Decks Remaining/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. +3'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: /Check Count/i }));
+    expect(screen.getByText(/Count Accurate!/i)).toBeInTheDocument();
+
+    // Un-hide for next assertions or keep hidden — let's keep hidden to verify masked bet alert too!
+    // 2. Bet 8u on neutral TC 0 shoe -> triggers Bet Sizing Mode mis-bet alert
+    fireEvent.click(screen.getByRole('button', { name: '8u' }));
+    fireEvent.click(screen.getByRole('button', { name: /Deal Hand/i }));
+
+    expect(screen.getAllByText(/Mis-Bet on Neutral Count/i).length).toBeGreaterThanOrEqual(1);
+
+    // 3. Player holds Hard 16 vs Dealer 9 (optimal Basic Strategy w/ LS = SURRENDER)
+    // Intentionally click Stand (S) -> triggers Basic Strategy Tip + records in Misplayed Hands
+    fireEvent.click(screen.getByRole('button', { name: /Stand \(S\)/i }));
+
+    expect(
+      screen.getByText(/Basic Strategy Tip \(Hard 16 vs 9\): Recommended SURRENDER/i)
+    ).toBeInTheDocument();
+
+    // 4. Open Misplayed Hands history and verify the misplay is recorded with cards & actions
+    fireEvent.click(screen.getByRole('button', { name: /Misplayed Hands \(1\)/i }));
+    expect(screen.getByText(/Misplayed Hands & Bet Review/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your Play: STAND/i)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended: SURRENDER/i)).toBeInTheDocument();
+
+    // Switch to Mis-Bets tab inside history
+    fireEvent.click(screen.getByRole('button', { name: /Mis-Bets \(1\)/i }));
+    expect(screen.getByText(/Your Bet: 8u/i)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended: 1u/i)).toBeInTheDocument();
+
+    // 5. Open Strategy Chart and switch between Basic Strategy and Bet Sizing Strategy
+    fireEvent.click(screen.getByRole('button', { name: /Strategy Chart/i }));
+    expect(screen.getByText(/Basic Strategy & Bet Sizing Reference/i)).toBeInTheDocument();
+    expect(screen.getByText('Hard 16')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Bet Sizing Strategy/i }));
+    expect(screen.getByText(/Unfavourable & Neutral Counts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Favourable Counts/i)).toBeInTheDocument();
+
+    // 6. Toggle Basic Strategy Mode OFF
+    const modeBtn = screen.getByRole('button', { name: /Basic Strategy Mode: ON/i });
+    fireEvent.click(modeBtn);
+    expect(screen.getByRole('button', { name: /Basic Strategy Mode: OFF/i })).toBeInTheDocument();
+  });
+});

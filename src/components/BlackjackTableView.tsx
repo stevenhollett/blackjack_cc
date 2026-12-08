@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
+  CheckCircle2,
   Eye,
   EyeOff,
+  GraduationCap,
+  History,
+  Minus,
+  Plus,
   RotateCcw,
   Settings2,
   ShieldCheck,
+  TrendingUp,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   evaluateHand,
@@ -18,16 +26,33 @@ import {
   shouldDealerHit,
 } from '../engine/blackjack';
 import {
+  BET_SPREAD_TIERS,
+  BetDecisionEvaluation,
+  BetSpreadProfile,
+  evaluateBetDecision,
   getDecksRemaining,
   getRecommendedBetUnits,
   getTrueCount,
+  isTrueCountAnswerAcceptable,
 } from '../engine/counting';
-import { cardNumericValue, createShoe } from '../engine/shoe';
-import { getInsuranceAdvice, getOptimalDecision } from '../engine/strategy';
+import { cardNumericValue, createShoe, formatCard } from '../engine/shoe';
+import {
+  ChartHighlightTarget,
+  getChartHighlightTarget,
+  getInsuranceAdvice,
+  getOptimalDecision,
+} from '../engine/strategy';
 import { Card, DEFAULT_TABLE_RULES, PlayerAction, TableRules } from '../engine/types';
-import { AccuracyStat, formatAccuracy } from '../state/useTrainerStats';
+import {
+  AccuracyStat,
+  formatAccuracy,
+  MistakeRecord,
+  TrainerPreferences,
+} from '../state/useTrainerStats';
 import { DiscardTray } from './DiscardTray';
+import { MistakeHistoryPanel } from './MistakeHistoryPanel';
 import { PlayingCard } from './PlayingCard';
+import { StrategyChartPanel } from './StrategyChartPanel';
 
 interface BlackjackTableViewProps {
   bankroll: number;
@@ -35,6 +60,15 @@ interface BlackjackTableViewProps {
   playAccuracy: AccuracyStat;
   betAccuracy: AccuracyStat;
   spotCheckAccuracy: AccuracyStat;
+  mistakeHistory: MistakeRecord[];
+  basicStrategyCoachEnabled: boolean;
+  betSizingCoachEnabled: boolean;
+  countHidden: boolean;
+  betSpreadProfile: BetSpreadProfile;
+  onUpdatePreferences: (patch: Partial<TrainerPreferences>) => void;
+  onAddMistake: (record: Omit<MistakeRecord, 'id' | 'timestamp'>) => void;
+  onRemoveMistake: (id: string) => void;
+  onClearMistakes: () => void;
   onRecordBet: (isOptimal: boolean) => void;
   onRecordPlay: (isOptimal: boolean) => void;
   onRecordSpotCheck: (isCorrect: boolean) => void;
@@ -42,7 +76,6 @@ interface BlackjackTableViewProps {
   onResetBankroll: () => void;
 }
 
-type HudMode = 'always' | 'peek' | 'exam';
 type TablePhase = 'betting' | 'insurance' | 'playing' | 'settled';
 
 interface CoachMessage {
@@ -51,12 +84,34 @@ interface CoachMessage {
   detail: string;
 }
 
+interface PlayMisplayAlert {
+  handLabel: string;
+  userAction: string;
+  recommendedAction: string;
+  reason: string;
+  highlight: ChartHighlightTarget | null;
+}
+
+interface BetMisplayAlert {
+  evaluation: BetDecisionEvaluation;
+  revealCount: boolean;
+}
+
 export function BlackjackTableView({
   bankroll,
   handsPlayed,
   playAccuracy,
   betAccuracy,
   spotCheckAccuracy,
+  mistakeHistory,
+  basicStrategyCoachEnabled,
+  betSizingCoachEnabled,
+  countHidden,
+  betSpreadProfile,
+  onUpdatePreferences,
+  onAddMistake,
+  onRemoveMistake,
+  onClearMistakes,
   onRecordBet,
   onRecordPlay,
   onRecordSpotCheck,
@@ -66,11 +121,18 @@ export function BlackjackTableView({
   // Rules & Preferences
   const [rules, setRules] = useState<TableRules>(DEFAULT_TABLE_RULES);
   const [unitSize, setUnitSize] = useState<10 | 25>(25);
-  const [useDeviations, setUseDeviations] = useState<boolean>(true);
+  const [useDeviations, setUseDeviations] = useState<boolean>(false);
   const [showCardBadges, setShowCardBadges] = useState<boolean>(false);
-  const [hudMode, setHudMode] = useState<HudMode>('always');
+  const [autoSpotCheckEnabled, setAutoSpotCheckEnabled] = useState<boolean>(false);
   const [peekActive, setPeekActive] = useState<boolean>(false);
   const [showRulesDrawer, setShowRulesDrawer] = useState<boolean>(false);
+
+  // Panels: Strategy Chart & Misplayed History
+  const [chartOpen, setChartOpen] = useState<boolean>(false);
+  const [chartTab, setChartTab] = useState<'basic' | 'betting' | 'deviations'>('basic');
+  const [chartHighlightOverride, setChartHighlightOverride] =
+    useState<ChartHighlightTarget | null>(null);
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
 
   // Shoe & Table State
   const [shoe, setShoe] = useState<Card[]>(() => createShoe(DEFAULT_TABLE_RULES.decks));
@@ -89,9 +151,15 @@ export function BlackjackTableView({
   const [roundNetUnits, setRoundNetUnits] = useState<number | null>(null);
   const [betCoach, setBetCoach] = useState<CoachMessage | null>(null);
   const [playCoach, setPlayCoach] = useState<CoachMessage | null>(null);
+  const [playMisplayAlert, setPlayMisplayAlert] = useState<PlayMisplayAlert | null>(null);
+  const [betMisplayAlert, setBetMisplayAlert] = useState<BetMisplayAlert | null>(null);
   const [reshuffleNotice, setReshuffleNotice] = useState<string | null>(null);
 
-  // Exam Spot-Check Quiz every 4 hands
+  // Inline Count Self-Test & Optional Periodic Exam Check
+  const [selfRcInput, setSelfRcInput] = useState<string>('');
+  const [selfTcInput, setSelfTcInput] = useState<string>('');
+  const [selfCheckResult, setSelfCheckResult] = useState<CoachMessage | null>(null);
+
   const [handsSinceQuiz, setHandsSinceQuiz] = useState<number>(0);
   const [spotCheckOpen, setSpotCheckOpen] = useState<boolean>(false);
   const [quizRc, setQuizRc] = useState<string>('');
@@ -122,7 +190,49 @@ export function BlackjackTableView({
 
   const decksRemaining = getDecksRemaining(shoe.length, visibleCards.length);
   const trueCount = getTrueCount(visibleRunningCount, decksRemaining);
-  const recommendedBet = getRecommendedBetUnits(trueCount);
+  const recommendedBet = getRecommendedBetUnits(trueCount, betSpreadProfile);
+  const spreadChips = BET_SPREAD_TIERS[betSpreadProfile];
+
+  const playMistakeCount = useMemo(
+    () => mistakeHistory.filter((m) => m.kind === 'play').length,
+    [mistakeHistory]
+  );
+
+  const hudVisible = !countHidden || peekActive;
+
+  const activeHand = playerHands[activeHandIndex];
+  const activeEval = activeHand ? evaluateHand(activeHand.cards, activeHand.fromSplit) : null;
+
+  const canDouble =
+    phase === 'playing' &&
+    Boolean(activeHand) &&
+    activeHand.cards.length === 2 &&
+    !activeHand.isSplitAces &&
+    (!activeHand.fromSplit || rules.doubleAfterSplit);
+
+  const canSplit =
+    phase === 'playing' &&
+    Boolean(activeHand) &&
+    activeHand.cards.length === 2 &&
+    cardNumericValue(activeHand.cards[0].rank) === cardNumericValue(activeHand.cards[1].rank) &&
+    playerHands.length < 4 &&
+    !activeHand.isSplitAces;
+
+  const canSurrender =
+    phase === 'playing' &&
+    rules.lateSurrender &&
+    Boolean(activeHand) &&
+    activeHand.cards.length === 2 &&
+    !activeHand.fromSplit &&
+    playerHands.length === 1;
+
+  const liveChartHighlight = useMemo(() => {
+    if (chartHighlightOverride) return chartHighlightOverride;
+    if (phase === 'playing' && activeHand && dealerCards[0]) {
+      return getChartHighlightTarget(activeHand.cards, dealerCards[0], canSplit);
+    }
+    return null;
+  }, [activeHand, canSplit, chartHighlightOverride, dealerCards, phase]);
 
   const resetShoe = useCallback(
     (newRules: TableRules = rules, notice?: string) => {
@@ -139,6 +249,9 @@ export function BlackjackTableView({
       setInsuranceUnits(0);
       setPlayCoach(null);
       setBetCoach(null);
+      setPlayMisplayAlert(null);
+      setBetMisplayAlert(null);
+      setSelfCheckResult(null);
       setHandsSinceQuiz(0);
       setSpotCheckOpen(false);
       setReshuffleNotice(notice ?? `Fresh ${newRules.decks}-deck shoe shuffled. Running Count = 0.`);
@@ -152,6 +265,23 @@ export function BlackjackTableView({
     if (patch.decks !== undefined && patch.decks !== rules.decks) {
       resetShoe(next, `Switched to ${next.decks}-deck shoe. Running Count reset to 0.`);
     }
+  };
+
+  const toggleCountHidden = () => {
+    const nextHidden = !countHidden;
+    onUpdatePreferences({ countHidden: nextHidden });
+    setPeekActive(false);
+    setSelfCheckResult(null);
+  };
+
+  const openChart = (
+    tab: 'basic' | 'betting' | 'deviations' = 'basic',
+    highlight: ChartHighlightTarget | null = null
+  ) => {
+    setChartTab(tab);
+    setChartHighlightOverride(highlight);
+    setChartOpen(true);
+    setHistoryOpen(false);
   };
 
   const finalizeRound = useCallback(
@@ -179,8 +309,6 @@ export function BlackjackTableView({
 
       const dealerEvalStart = evaluateHand(nextDealer, false);
 
-      // Dealer draws only if there is at least one non-busted, non-surrendered hand
-      // (and if not resolved purely by natural BJ)
       if (hasLiveHand && anyNonBlackjackLive && !dealerEvalStart.isBlackjack) {
         while (shouldDealerHit(nextDealer, rules.hitSoft17) && nextCursor < currentShoe.length) {
           nextDealer.push(currentShoe[nextCursor]);
@@ -236,20 +364,24 @@ export function BlackjackTableView({
     setInsuranceUnits(0);
     setPlayCoach(null);
     setBetCoach(null);
+    setPlayMisplayAlert(null);
+    setBetMisplayAlert(null);
+    setSelfCheckResult(null);
     setReshuffleNotice(null);
     setPhase('betting');
 
-    if (hudMode === 'exam' && handsSinceQuiz >= 4) {
+    if (countHidden && autoSpotCheckEnabled && handsSinceQuiz >= 4) {
       setSpotCheckOpen(true);
       setQuizRc('');
       setQuizTc('');
       setQuizFeedback(null);
     }
   }, [
+    autoSpotCheckEnabled,
+    countHidden,
     dealerCards,
     discardPile,
     handsSinceQuiz,
-    hudMode,
     playerHands,
     resetShoe,
     rules,
@@ -260,7 +392,6 @@ export function BlackjackTableView({
   const dealNewHand = useCallback(() => {
     if (phase !== 'betting' || spotCheckOpen) return;
 
-    // Ensure enough cards remain if user deals immediately
     let activeShoe = shoe;
     let cursor = shoeCursor;
     let currentDiscard = discardPile;
@@ -274,7 +405,7 @@ export function BlackjackTableView({
       setReshuffleNotice(`Fresh ${rules.decks}-deck shoe shuffled.`);
     }
 
-    // Grade bet spread against True Count before cards are dealt
+    // Evaluate pre-deal bet spread against True Count before cards are dealt
     const preDecksLeft = getDecksRemaining(activeShoe.length, currentDiscard.length);
     const preRc = getVisibleRunningCount({
       discardPile: currentDiscard,
@@ -283,18 +414,42 @@ export function BlackjackTableView({
       dealerHoleRevealed: false,
     });
     const preTc = getTrueCount(preRc, preDecksLeft);
-    const optimalBet = getRecommendedBetUnits(preTc);
-    const isOptimalBet = betUnits === optimalBet.units;
-    onRecordBet(isOptimalBet);
-    setBetCoach({
-      ok: isOptimalBet,
-      title: isOptimalBet
-        ? `Optimal Bet (${betUnits}u)`
-        : `Bet Spread Tip: Recommended ${optimalBet.units}u (you bet ${betUnits}u)`,
-      detail: `Pre-deal True Count was ${preTc >= 0 ? `+${preTc}` : preTc} (${
-        optimalBet.label
-      }).`,
+    const betEval = evaluateBetDecision({
+      betUnits,
+      trueCount: preTc,
+      runningCount: preRc,
+      decksRemaining: preDecksLeft,
+      profile: betSpreadProfile,
     });
+
+    onRecordBet(betEval.isOptimal);
+    setBetCoach({
+      ok: betEval.isOptimal,
+      title: betEval.title,
+      detail: countHidden && !peekActive ? betEval.maskedDetail : betEval.detail,
+    });
+
+    if (!betEval.isOptimal) {
+      onAddMistake({
+        kind: 'bet',
+        source: 'table',
+        handLabel: `Pre-deal Bet (${betEval.regime})`,
+        userAction: `${betUnits}u`,
+        recommendedAction: `${betEval.recommendedUnits}u`,
+        regime: betEval.regime,
+        runningCount: preRc,
+        trueCount: preTc,
+        decksRemaining: preDecksLeft,
+        reason: betEval.detail,
+      });
+      if (betSizingCoachEnabled) {
+        setBetMisplayAlert({ evaluation: betEval, revealCount: false });
+      } else {
+        setBetMisplayAlert(null);
+      }
+    } else {
+      setBetMisplayAlert(null);
+    }
 
     const pCard1 = activeShoe[cursor];
     const dCard1 = activeShoe[cursor + 1];
@@ -322,6 +477,8 @@ export function BlackjackTableView({
     setRoundNetUnits(null);
     setInsuranceUnits(0);
     setPlayCoach(null);
+    setPlayMisplayAlert(null);
+    setSelfCheckResult(null);
     setReshuffleNotice(null);
 
     const playerEval = evaluateHand(initialHand.cards, false);
@@ -339,10 +496,15 @@ export function BlackjackTableView({
 
     setPhase('playing');
   }, [
+    betSizingCoachEnabled,
+    betSpreadProfile,
     betUnits,
+    countHidden,
     discardPile,
     finalizeRound,
+    onAddMistake,
     onRecordBet,
+    peekActive,
     phase,
     rules.decks,
     shoe,
@@ -351,19 +513,51 @@ export function BlackjackTableView({
   ]);
 
   const handleInsuranceChoice = (takeInsurance: boolean) => {
-    if (phase !== 'insurance') return;
+    if (phase !== 'insurance' || !playerHands[0] || !dealerCards[0]) return;
     const advice = getInsuranceAdvice(trueCount, useDeviations);
     const isOptimal = takeInsurance === advice.takeInsurance;
     onRecordPlay(isOptimal);
+    const userAction = takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
+    const recAction = advice.takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
+
     setPlayCoach({
       ok: isOptimal,
       title: isOptimal
         ? takeInsurance
           ? 'Sharp Deviation! Took Insurance'
           : 'Correct! Declined Insurance'
-        : `Strategy Coach: ${advice.takeInsurance ? 'Take' : 'Decline'} Insurance`,
+        : `Strategy Coach: ${recAction}`,
       detail: advice.reason,
     });
+
+    if (!isOptimal) {
+      const handLabel = `Insurance (${playerHands[0].cards.map(formatCard).join(' ')}) vs A`;
+      onAddMistake({
+        kind: 'play',
+        source: 'table',
+        handLabel,
+        playerCards: [...playerHands[0].cards],
+        dealerUpcard: dealerCards[0],
+        userAction,
+        recommendedAction: recAction,
+        isDeviation: advice.isDeviation,
+        runningCount: visibleRunningCount,
+        trueCount,
+        decksRemaining,
+        reason: advice.reason,
+      });
+      if (basicStrategyCoachEnabled) {
+        setPlayMisplayAlert({
+          handLabel,
+          userAction,
+          recommendedAction: recAction,
+          reason: advice.reason,
+          highlight: null,
+        });
+      }
+    } else {
+      setPlayMisplayAlert(null);
+    }
 
     const insAmt = takeInsurance ? betUnits * 0.5 : 0;
     setInsuranceUnits(insAmt);
@@ -380,11 +574,7 @@ export function BlackjackTableView({
   };
 
   const advanceOrSettle = useCallback(
-    (
-      updatedHands: PlayerHandState[],
-      currentIdx: number,
-      nextCursor: number
-    ) => {
+    (updatedHands: PlayerHandState[], currentIdx: number, nextCursor: number) => {
       for (let i = currentIdx + 1; i < updatedHands.length; i++) {
         const h = updatedHands[i];
         const ev = evaluateHand(h.cards, h.fromSplit);
@@ -399,32 +589,6 @@ export function BlackjackTableView({
     },
     [dealerCards, finalizeRound, insuranceUnits, shoe]
   );
-
-  const activeHand = playerHands[activeHandIndex];
-  const activeEval = activeHand ? evaluateHand(activeHand.cards, activeHand.fromSplit) : null;
-
-  const canDouble =
-    phase === 'playing' &&
-    Boolean(activeHand) &&
-    activeHand.cards.length === 2 &&
-    !activeHand.isSplitAces &&
-    (!activeHand.fromSplit || rules.doubleAfterSplit);
-
-  const canSplit =
-    phase === 'playing' &&
-    Boolean(activeHand) &&
-    activeHand.cards.length === 2 &&
-    cardNumericValue(activeHand.cards[0].rank) === cardNumericValue(activeHand.cards[1].rank) &&
-    playerHands.length < 4 &&
-    !activeHand.isSplitAces;
-
-  const canSurrender =
-    phase === 'playing' &&
-    rules.lateSurrender &&
-    Boolean(activeHand) &&
-    activeHand.cards.length === 2 &&
-    !activeHand.fromSplit &&
-    playerHands.length === 1;
 
   const handlePlayerAction = useCallback(
     (action: PlayerAction) => {
@@ -453,6 +617,41 @@ export function BlackjackTableView({
           : `Coach: Optimal was ${decision.action.toUpperCase()} (you chose ${action.toUpperCase()})`,
         detail: decision.reason,
       });
+
+      if (!isOptimal) {
+        const highlight = getChartHighlightTarget(activeHand.cards, dealerCards[0], canSplit);
+        const dealerLabel = dealerCards[0].rank;
+        const handLabel = `${highlight?.handLabel ?? 'Hand'} vs ${dealerLabel}`;
+
+        onAddMistake({
+          kind: 'play',
+          source: 'table',
+          handLabel,
+          playerCards: [...activeHand.cards],
+          dealerUpcard: dealerCards[0],
+          userAction: action.toUpperCase(),
+          recommendedAction: decision.action.toUpperCase(),
+          isDeviation: decision.isDeviation,
+          runningCount: visibleRunningCount,
+          trueCount,
+          decksRemaining,
+          reason: decision.reason,
+        });
+
+        if (basicStrategyCoachEnabled) {
+          setPlayMisplayAlert({
+            handLabel,
+            userAction: action.toUpperCase(),
+            recommendedAction: decision.action.toUpperCase(),
+            reason: decision.reason,
+            highlight,
+          });
+        }
+      } else {
+        setPlayMisplayAlert(null);
+      }
+
+      setSelfCheckResult(null);
 
       let cursor = shoeCursor;
       const handsCopy = playerHands.map((h) => ({ ...h, cards: [...h.cards] }));
@@ -541,12 +740,15 @@ export function BlackjackTableView({
       activeHand,
       activeHandIndex,
       advanceOrSettle,
+      basicStrategyCoachEnabled,
       canDouble,
       canSplit,
       canSurrender,
       dealerCards,
+      decksRemaining,
       finalizeRound,
       insuranceUnits,
+      onAddMistake,
       onRecordPlay,
       phase,
       playerHands,
@@ -564,7 +766,7 @@ export function BlackjackTableView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
-      if (key === 'c' && hudMode === 'peek') {
+      if (key === 'c' && countHidden) {
         setPeekActive((p) => !p);
         return;
       }
@@ -592,13 +794,46 @@ export function BlackjackTableView({
     canDouble,
     canSplit,
     canSurrender,
+    countHidden,
     dealNewHand,
     handlePlayerAction,
-    hudMode,
     phase,
     prepareNextBettingRound,
     spotCheckOpen,
   ]);
+
+  const submitSelfCountTest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const rcNum = Number(selfRcInput);
+    if (selfRcInput.trim() === '' || Number.isNaN(rcNum)) return;
+
+    const hasTcGuess = selfTcInput.trim() !== '' && !Number.isNaN(Number(selfTcInput));
+    const tcNum = Number(selfTcInput);
+    const rcOk = rcNum === visibleRunningCount;
+    const tcOk = hasTcGuess
+      ? isTrueCountAnswerAcceptable(tcNum, visibleRunningCount, decksRemaining)
+      : true;
+    const ok = rcOk && tcOk;
+
+    onRecordSpotCheck(ok);
+
+    const actualRcStr =
+      visibleRunningCount > 0 ? `+${visibleRunningCount}` : `${visibleRunningCount}`;
+    const actualTcStr = trueCount > 0 ? `+${trueCount}` : `${trueCount}`;
+    const diff = rcNum - visibleRunningCount;
+
+    setSelfCheckResult({
+      ok,
+      title: ok
+        ? 'Count Accurate!'
+        : !rcOk
+        ? `Off by ${diff > 0 ? `+${diff}` : diff} on Running Count`
+        : 'Running Count Right — True Count Off',
+      detail: `Actual RC: ${actualRcStr} | Decks Left: ${decksRemaining.toFixed(
+        1
+      )} | True Count: ${actualTcStr} | Optimal Bet: ${recommendedBet.units}u`,
+    });
+  };
 
   const submitSpotCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -607,7 +842,9 @@ export function BlackjackTableView({
     if (quizRc.trim() === '' || quizTc.trim() === '' || Number.isNaN(rcNum) || Number.isNaN(tcNum)) {
       return;
     }
-    const ok = rcNum === visibleRunningCount && tcNum === trueCount;
+    const ok =
+      rcNum === visibleRunningCount &&
+      isTrueCountAnswerAcceptable(tcNum, visibleRunningCount, decksRemaining);
     onRecordSpotCheck(ok);
     setQuizFeedback({
       ok,
@@ -621,11 +858,21 @@ export function BlackjackTableView({
     setHandsSinceQuiz(0);
   };
 
-  const hudVisible = hudMode === 'always' || (hudMode === 'peek' && peekActive);
+  const handleInspectMistake = (mistake: MistakeRecord) => {
+    if (mistake.kind === 'bet') {
+      openChart('betting', null);
+      return;
+    }
+    const highlight =
+      mistake.playerCards && mistake.dealerUpcard
+        ? getChartHighlightTarget(mistake.playerCards, mistake.dealerUpcard, true)
+        : null;
+    openChart('basic', highlight);
+  };
 
   return (
     <div className="view-stack">
-      {/* Top Status & Controls Bar */}
+      {/* Top Status & Rules Trigger Bar */}
       <div className="panel table-topbar">
         <div className="table-kpis">
           <div className="mini-kpi">
@@ -646,48 +893,89 @@ export function BlackjackTableView({
             <span className="mini-kpi__label">Bet Acc.</span>
             <span className="mini-kpi__val mono">{formatAccuracy(betAccuracy)}</span>
           </div>
-          {hudMode === 'exam' && (
-            <div className="mini-kpi">
-              <span className="mini-kpi__label">Count Quiz</span>
-              <span className="mini-kpi__val mono">{formatAccuracy(spotCheckAccuracy)}</span>
-            </div>
-          )}
+          <div className="mini-kpi">
+            <span className="mini-kpi__label">Count Checks</span>
+            <span className="mini-kpi__val mono">{formatAccuracy(spotCheckAccuracy)}</span>
+          </div>
         </div>
 
         <div className="table-top-actions">
-          <div className="segmented" title="Count HUD visibility">
-            <button
-              type="button"
-              className={hudMode === 'always' ? 'is-active' : ''}
-              onClick={() => setHudMode('always')}
-            >
-              Show HUD
-            </button>
-            <button
-              type="button"
-              className={hudMode === 'peek' ? 'is-active' : ''}
-              onClick={() => {
-                setHudMode('peek');
-                setPeekActive(false);
-              }}
-            >
-              Peek (C)
-            </button>
-            <button
-              type="button"
-              className={hudMode === 'exam' ? 'is-active' : ''}
-              onClick={() => setHudMode('exam')}
-            >
-              Exam Mode
-            </button>
-          </div>
-
           <button
             type="button"
             className={`btn btn--ghost btn--sm ${showRulesDrawer ? 'is-active' : ''}`}
             onClick={() => setShowRulesDrawer((v) => !v)}
           >
-            <Settings2 size={15} /> Rules
+            <Settings2 size={15} /> Table Rules
+          </button>
+        </div>
+      </div>
+
+      {/* Learning Mode & Study Tools Bar */}
+      <div className="panel learning-tools-bar">
+        <div className="learning-toggles">
+          <button
+            type="button"
+            className={`mode-toggle-pill ${basicStrategyCoachEnabled ? 'is-on' : ''}`}
+            aria-pressed={basicStrategyCoachEnabled}
+            onClick={() =>
+              onUpdatePreferences({
+                basicStrategyCoachEnabled: !basicStrategyCoachEnabled,
+              })
+            }
+          >
+            <GraduationCap size={15} />
+            <span>Basic Strategy Mode: {basicStrategyCoachEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`mode-toggle-pill ${betSizingCoachEnabled ? 'is-on' : ''}`}
+            aria-pressed={betSizingCoachEnabled}
+            onClick={() =>
+              onUpdatePreferences({
+                betSizingCoachEnabled: !betSizingCoachEnabled,
+              })
+            }
+          >
+            <TrendingUp size={15} />
+            <span>Bet Sizing Mode: {betSizingCoachEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`mode-toggle-pill ${countHidden ? 'is-masked' : ''}`}
+            aria-pressed={countHidden}
+            onClick={toggleCountHidden}
+          >
+            {countHidden ? <EyeOff size={15} /> : <Eye size={15} />}
+            <span>{countHidden ? 'Count Hidden (Self-Test)' : 'Hide Count'}</span>
+          </button>
+        </div>
+
+        <div className="learning-actions">
+          <button
+            type="button"
+            className={`btn btn--sm ${chartOpen ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={() => {
+              if (chartOpen) {
+                setChartOpen(false);
+              } else {
+                openChart('basic', null);
+              }
+            }}
+          >
+            <BookOpen size={15} /> {chartOpen ? 'Hide Chart' : 'Strategy Chart'}
+          </button>
+
+          <button
+            type="button"
+            className={`btn btn--sm ${historyOpen ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={() => {
+              setHistoryOpen((v) => !v);
+              setChartOpen(false);
+            }}
+          >
+            <History size={15} /> Misplayed Hands ({playMistakeCount})
           </button>
         </div>
       </div>
@@ -728,6 +1016,20 @@ export function BlackjackTableView({
                 <option value={25}>$25 / unit</option>
               </select>
             </label>
+            <label>
+              Bet Spread Strategy
+              <select
+                value={betSpreadProfile}
+                onChange={(e) =>
+                  onUpdatePreferences({
+                    betSpreadProfile: e.target.value as BetSpreadProfile,
+                  })
+                }
+              >
+                <option value="standard-1-12">1–12 Standard Spread</option>
+                <option value="conservative-1-6">1–6 Conservative Spread</option>
+              </select>
+            </label>
             <label className="checkbox-stack">
               <span>Late Surrender</span>
               <input
@@ -737,7 +1039,7 @@ export function BlackjackTableView({
               />
             </label>
             <label className="checkbox-stack">
-              <span>Illustrious 18 Deviations</span>
+              <span>Include Illustrious 18 Deviations</span>
               <input
                 type="checkbox"
                 checked={useDeviations}
@@ -752,6 +1054,14 @@ export function BlackjackTableView({
                 onChange={(e) => setShowCardBadges(e.target.checked)}
               />
             </label>
+            <label className="checkbox-stack">
+              <span>Auto Spot-Check (every 4 hands)</span>
+              <input
+                type="checkbox"
+                checked={autoSpotCheckEnabled}
+                onChange={(e) => setAutoSpotCheckEnabled(e.target.checked)}
+              />
+            </label>
           </div>
           <div className="rules-drawer__actions">
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => resetShoe()}>
@@ -762,6 +1072,31 @@ export function BlackjackTableView({
             </button>
           </div>
         </div>
+      )}
+
+      {/* Strategy Chart Reference Drawer */}
+      {chartOpen && (
+        <StrategyChartPanel
+          rules={rules}
+          spreadProfile={betSpreadProfile}
+          highlight={liveChartHighlight}
+          initialTab={chartTab}
+          onClose={() => {
+            setChartOpen(false);
+            setChartHighlightOverride(null);
+          }}
+        />
+      )}
+
+      {/* Misplayed Hands & Bet History Drawer */}
+      {historyOpen && (
+        <MistakeHistoryPanel
+          mistakes={mistakeHistory}
+          onClear={onClearMistakes}
+          onRemove={onRemoveMistake}
+          onInspectOnChart={handleInspectMistake}
+          onClose={() => setHistoryOpen(false)}
+        />
       )}
 
       {reshuffleNotice && (
@@ -858,11 +1193,89 @@ export function BlackjackTableView({
             </div>
           </div>
 
-          {/* Spot-Check Exam Modal */}
+          {/* Prominent On-Felt Learning Mode Alerts */}
+          {betSizingCoachEnabled && betMisplayAlert && (
+            <div className="felt-alert felt-alert--bet" role="status">
+              <div className="felt-alert__content">
+                <div className="felt-alert__title">
+                  <TrendingUp size={16} />
+                  <strong>{betMisplayAlert.evaluation.title}</strong>
+                </div>
+                <p>
+                  {countHidden && !betMisplayAlert.revealCount
+                    ? betMisplayAlert.evaluation.maskedDetail
+                    : betMisplayAlert.evaluation.detail}
+                </p>
+              </div>
+              <div className="felt-alert__actions">
+                {countHidden && !betMisplayAlert.revealCount && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() =>
+                      setBetMisplayAlert((prev) => (prev ? { ...prev, revealCount: true } : null))
+                    }
+                  >
+                    Reveal Exact Count
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => openChart('betting', null)}
+                >
+                  Bet Strategy Guide
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => setBetMisplayAlert(null)}
+                  aria-label="Dismiss mis-bet alert"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {basicStrategyCoachEnabled && playMisplayAlert && (
+            <div className="felt-alert felt-alert--play" role="status">
+              <div className="felt-alert__content">
+                <div className="felt-alert__title">
+                  <AlertTriangle size={16} />
+                  <strong>
+                    Basic Strategy Tip ({playMisplayAlert.handLabel}): Recommended{' '}
+                    {playMisplayAlert.recommendedAction}
+                  </strong>
+                  <span className="muted tiny">(You played {playMisplayAlert.userAction})</span>
+                </div>
+                <p>{playMisplayAlert.reason}</p>
+              </div>
+              <div className="felt-alert__actions">
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => openChart('basic', playMisplayAlert.highlight)}
+                >
+                  View on Chart
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => setPlayMisplayAlert(null)}
+                  aria-label="Dismiss basic strategy tip"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Periodic Exam Spot-Check Modal */}
           {spotCheckOpen && (
             <div className="spot-check-card">
               <h4>
-                <AlertTriangle size={16} /> Exam Mode Spot-Check
+                <AlertTriangle size={16} /> Periodic Count Spot-Check
               </h4>
               <p>Before placing your next bet, enter the current Running Count and True Count.</p>
               {!quizFeedback ? (
@@ -919,9 +1332,12 @@ export function BlackjackTableView({
             {phase === 'betting' && !spotCheckOpen && (
               <div className="betting-bar">
                 <div className="bet-chips-group">
-                  <span className="muted">Bet Units (1u = ${unitSize}):</span>
+                  <span className="muted">
+                    Bet Units (1u = ${unitSize},{' '}
+                    {betSpreadProfile === 'conservative-1-6' ? '1–6' : '1–12'} spread):
+                  </span>
                   <div className="bet-unit-row">
-                    {[1, 2, 4, 8, 12].map((u) => (
+                    {spreadChips.map((u) => (
                       <button
                         key={u}
                         type="button"
@@ -931,6 +1347,25 @@ export function BlackjackTableView({
                         {u}u
                       </button>
                     ))}
+                    <div className="unit-stepper">
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        aria-label="Decrease bet units"
+                        onClick={() => setBetUnits((u) => Math.max(1, u - 1))}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span className="mono">{betUnits}u</span>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        aria-label="Increase bet units"
+                        onClick={() => setBetUnits((u) => Math.min(15, u + 1))}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <button type="button" className="btn btn--primary btn--lg" onClick={dealNewHand}>
@@ -1036,21 +1471,19 @@ export function BlackjackTableView({
           </div>
         </div>
 
-        {/* Right Rail: Live Count HUD & Discard Tray */}
+        {/* Right Rail: Live Count HUD / Self-Test + Discard Tray + Coach */}
         <aside className="table-side-rail">
           <div className="panel hud-panel">
             <div className="hud-panel__header">
-              <h3>Live Count HUD</h3>
-              {hudMode === 'peek' && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={() => setPeekActive((p) => !p)}
-                >
-                  {peekActive ? <EyeOff size={14} /> : <Eye size={14} />}
-                  {peekActive ? 'Hide' : 'Peek (C)'}
-                </button>
-              )}
+              <h3>{countHidden ? 'Count Self-Test' : 'Live Count HUD'}</h3>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={toggleCountHidden}
+              >
+                {countHidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                {countHidden ? 'Show Count' : 'Hide Count'}
+              </button>
             </div>
 
             {hudVisible ? (
@@ -1084,6 +1517,12 @@ export function BlackjackTableView({
                   </strong>
                 </div>
                 <div className="hud-metric-row">
+                  <span>Shoe Regime</span>
+                  <span className={`regime-pill regime-pill--${recommendedBet.regime}`}>
+                    {recommendedBet.regime}
+                  </span>
+                </div>
+                <div className="hud-metric-row">
                   <span>Recommended Bet</span>
                   <strong className="mono text-gold">
                     {recommendedBet.units}u (${recommendedBet.units * unitSize})
@@ -1095,15 +1534,79 @@ export function BlackjackTableView({
                     {visibleCards.length} / {shoe.length}
                   </span>
                 </div>
+
+                {countHidden && peekActive && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setPeekActive(false)}
+                  >
+                    <EyeOff size={14} /> Re-Hide Count (C)
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="hud-hidden-box">
-                <EyeOff size={22} className="muted" />
-                <p className="muted">
-                  {hudMode === 'peek'
-                    ? 'HUD masked. Click Peek or press C to verify your count.'
-                    : 'Exam Mode active. Spot-check triggers every 4 hands.'}
+              <div className="self-test-box">
+                <p className="muted tiny">
+                  Count is hidden. Keep the count mentally and test yourself anytime:
                 </p>
+                <form className="self-test-form" onSubmit={submitSelfCountTest}>
+                  <label>
+                    <span>Your Running Count</span>
+                    <input
+                      type="number"
+                      className="number-input mono"
+                      value={selfRcInput}
+                      onChange={(e) => setSelfRcInput(e.target.value)}
+                      placeholder="e.g. +3"
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Your True Count (optional)</span>
+                    <input
+                      type="number"
+                      className="number-input mono"
+                      value={selfTcInput}
+                      onChange={(e) => setSelfTcInput(e.target.value)}
+                      placeholder="e.g. +1"
+                    />
+                  </label>
+                  <div className="self-test-actions">
+                    <button type="submit" className="btn btn--primary btn--sm">
+                      <CheckCircle2 size={14} /> Check Count
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => setPeekActive(true)}
+                    >
+                      <Eye size={14} /> Peek (C)
+                    </button>
+                  </div>
+                </form>
+
+                {selfCheckResult && (
+                  <div
+                    className={`coach-item ${
+                      selfCheckResult.ok ? 'coach-item--ok' : 'coach-item--warn'
+                    }`}
+                  >
+                    <strong>{selfCheckResult.title}</strong>
+                    <p>{selfCheckResult.detail}</p>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => {
+                        setSelfCheckResult(null);
+                        setSelfRcInput('');
+                        setSelfTcInput('');
+                      }}
+                    >
+                      Hide &amp; Keep Counting
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getInsuranceAdvice, getOptimalDecision } from '../strategy';
+import {
+  getChartHighlightTarget,
+  getEffectiveCharts,
+  getInsuranceAdvice,
+  getOptimalDecision,
+} from '../strategy';
 import { Card, DEFAULT_TABLE_RULES } from '../types';
 
 const c = (rank: Card['rank'], suit: Card['suit'] = 'spades', id = `${rank}-${suit}`): Card => ({
@@ -205,5 +210,65 @@ describe('strategy', () => {
     });
     expect(fab14.action).toBe('surrender');
     expect(fab14.isDeviation).toBe(true);
+  });
+
+  it('distinguishes S17 vs H17 soft charts and builds accurate chart highlight targets', () => {
+    // S17: Soft 18 vs 2 -> Stand, Soft 19 vs 6 -> Stand
+    expect(
+      getOptimalDecision({
+        playerCards: [c('A'), c('7')],
+        dealerUpcard: c('2'),
+        trueCount: 0,
+        runningCount: 0,
+        rules: DEFAULT_TABLE_RULES,
+        canDouble: true,
+        canSplit: false,
+        canSurrender: true,
+        useDeviations: false,
+      }).action
+    ).toBe('stand');
+
+    expect(
+      getOptimalDecision({
+        playerCards: [c('A'), c('8')],
+        dealerUpcard: c('6'),
+        trueCount: 0,
+        runningCount: 0,
+        rules: DEFAULT_TABLE_RULES,
+        canDouble: true,
+        canSplit: false,
+        canSurrender: true,
+        useDeviations: false,
+      }).action
+    ).toBe('stand');
+
+    // H17: Soft 18 vs 2 -> Double, Soft 19 vs 6 -> Double
+    const h17Rules = { ...DEFAULT_TABLE_RULES, hitSoft17: true };
+    expect(
+      getOptimalDecision({
+        playerCards: [c('A'), c('7')],
+        dealerUpcard: c('2'),
+        trueCount: 0,
+        runningCount: 0,
+        rules: h17Rules,
+        canDouble: true,
+        canSplit: false,
+        canSurrender: true,
+        useDeviations: false,
+      }).action
+    ).toBe('double');
+
+    const effectiveS17 = getEffectiveCharts(DEFAULT_TABLE_RULES);
+    const effectiveH17 = getEffectiveCharts(h17Rules);
+    expect(effectiveS17.soft[18][2]).toBe('S');
+    expect(effectiveH17.soft[18][2]).toBe('Ds');
+
+    const hl = getChartHighlightTarget([c('A'), c('7')], c('9'), false);
+    expect(hl).toEqual({
+      section: 'soft',
+      rowKey: 18,
+      dealerCol: 9,
+      handLabel: 'Soft 18',
+    });
   });
 });

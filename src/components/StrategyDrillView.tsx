@@ -1,15 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Brain, RefreshCw } from 'lucide-react';
-import { RANKS, SUITS } from '../engine/shoe';
-import { getInsuranceAdvice, getOptimalDecision } from '../engine/strategy';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BookOpen, Brain, History, RefreshCw } from 'lucide-react';
+import { formatCard, RANKS, SUITS } from '../engine/shoe';
+import {
+  ChartHighlightTarget,
+  getChartHighlightTarget,
+  getInsuranceAdvice,
+  getOptimalDecision,
+} from '../engine/strategy';
 import { Card, DEFAULT_TABLE_RULES, PlayerAction, Rank, Suit } from '../engine/types';
-import { AccuracyStat, formatAccuracy } from '../state/useTrainerStats';
+import { AccuracyStat, formatAccuracy, MistakeRecord } from '../state/useTrainerStats';
+import { MistakeHistoryPanel } from './MistakeHistoryPanel';
 import { PlayingCard } from './PlayingCard';
+import { StrategyChartPanel } from './StrategyChartPanel';
 
 interface StrategyDrillViewProps {
   accuracy: AccuracyStat;
   deviationAccuracy: AccuracyStat;
+  mistakeHistory: MistakeRecord[];
   onRecord: (isCorrect: boolean, isDeviation: boolean) => void;
+  onAddMistake: (record: Omit<MistakeRecord, 'id' | 'timestamp'>) => void;
+  onRemoveMistake: (id: string) => void;
+  onClearMistakes: () => void;
 }
 
 type DrillCategory = 'all' | 'hard' | 'soft' | 'pairs' | 'deviations';
@@ -207,10 +218,18 @@ function generateQuestion(category: DrillCategory): StrategyQuestion {
 export function StrategyDrillView({
   accuracy,
   deviationAccuracy,
+  mistakeHistory,
   onRecord,
+  onAddMistake,
+  onRemoveMistake,
+  onClearMistakes,
 }: StrategyDrillViewProps) {
   const [category, setCategory] = useState<DrillCategory>('all');
   const [question, setQuestion] = useState<StrategyQuestion>(() => generateQuestion('all'));
+  const [chartOpen, setChartOpen] = useState<boolean>(false);
+  const [chartHighlightOverride, setChartHighlightOverride] =
+    useState<ChartHighlightTarget | null>(null);
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const [answerFeedback, setAnswerFeedback] = useState<{
     correct: boolean;
     chosen: string;
@@ -218,6 +237,11 @@ export function StrategyDrillView({
     reason: string;
     isDeviation: boolean;
   } | null>(null);
+
+  const playMistakeCount = useMemo(
+    () => mistakeHistory.filter((m) => m.kind === 'play').length,
+    [mistakeHistory]
+  );
 
   const nextQuestion = useCallback(
     (catOverride?: DrillCategory) => {
@@ -252,6 +276,27 @@ export function StrategyDrillView({
 
       const correct = action === decision.action;
       onRecord(correct, decision.isDeviation || question.isDeviationSpot);
+      if (!correct) {
+        const highlight = getChartHighlightTarget(
+          question.playerCards,
+          question.dealerUpcard,
+          canSplit
+        );
+        onAddMistake({
+          kind: 'play',
+          source: 'drill',
+          handLabel: `${highlight?.handLabel ?? 'Hand'} vs ${question.dealerUpcard.rank}`,
+          playerCards: [...question.playerCards],
+          dealerUpcard: question.dealerUpcard,
+          userAction: action.toUpperCase(),
+          recommendedAction: decision.action.toUpperCase(),
+          isDeviation: decision.isDeviation,
+          runningCount: question.runningCount,
+          trueCount: question.trueCount,
+          decksRemaining: 3,
+          reason: decision.reason,
+        });
+      }
       setAnswerFeedback({
         correct,
         chosen: action.toUpperCase(),
@@ -260,7 +305,7 @@ export function StrategyDrillView({
         isDeviation: decision.isDeviation,
       });
     },
-    [answerFeedback, nextQuestion, onRecord, question]
+    [answerFeedback, nextQuestion, onAddMistake, onRecord, question]
   );
 
   const handleInsuranceAnswer = useCallback(
@@ -271,16 +316,34 @@ export function StrategyDrillView({
       }
       const advice = getInsuranceAdvice(question.trueCount, true);
       const correct = takeInsurance === advice.takeInsurance;
+      const chosen = takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
+      const expected = advice.takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
       onRecord(correct, true);
+      if (!correct) {
+        onAddMistake({
+          kind: 'play',
+          source: 'drill',
+          handLabel: `Insurance (${question.playerCards.map(formatCard).join(' ')}) vs A`,
+          playerCards: [...question.playerCards],
+          dealerUpcard: question.dealerUpcard,
+          userAction: chosen,
+          recommendedAction: expected,
+          isDeviation: advice.isDeviation,
+          runningCount: question.runningCount,
+          trueCount: question.trueCount,
+          decksRemaining: 3,
+          reason: advice.reason,
+        });
+      }
       setAnswerFeedback({
         correct,
-        chosen: takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE',
-        expected: advice.takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE',
+        chosen,
+        expected,
         reason: advice.reason,
         isDeviation: advice.isDeviation,
       });
     },
-    [answerFeedback, nextQuestion, onRecord, question.trueCount]
+    [answerFeedback, nextQuestion, onAddMistake, onRecord, question]
   );
 
   useEffect(() => {
@@ -339,30 +402,90 @@ export function StrategyDrillView({
         </div>
       </div>
 
-      <div className="subtab-bar">
-        {(
-          [
-            ['all', 'All Spots'],
-            ['hard', 'Hard Totals'],
-            ['soft', 'Soft Totals'],
-            ['pairs', 'Pairs'],
-            ['deviations', 'Illustrious 18 & Fab 4'],
-          ] as const
-        ).map(([id, label]) => (
+      <div className="drill-toolbar wrap">
+        <div className="subtab-bar">
+          {(
+            [
+              ['all', 'All Spots'],
+              ['hard', 'Hard Totals'],
+              ['soft', 'Soft Totals'],
+              ['pairs', 'Pairs'],
+              ['deviations', 'Illustrious 18 & Fab 4'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`subtab-btn ${category === id ? 'is-active' : ''}`}
+              onClick={() => {
+                setCategory(id);
+                nextQuestion(id);
+              }}
+            >
+              {id === 'deviations' && <Brain size={15} />}
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="learning-actions">
           <button
-            key={id}
             type="button"
-            className={`subtab-btn ${category === id ? 'is-active' : ''}`}
+            className={`btn btn--sm ${chartOpen ? 'btn--primary' : 'btn--secondary'}`}
             onClick={() => {
-              setCategory(id);
-              nextQuestion(id);
+              setChartHighlightOverride(null);
+              setChartOpen((v) => !v);
+              setHistoryOpen(false);
             }}
           >
-            {id === 'deviations' && <Brain size={15} />}
-            {label}
+            <BookOpen size={15} /> {chartOpen ? 'Hide Chart' : 'Strategy Chart'}
           </button>
-        ))}
+          <button
+            type="button"
+            className={`btn btn--sm ${historyOpen ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={() => {
+              setHistoryOpen((v) => !v);
+              setChartOpen(false);
+            }}
+          >
+            <History size={15} /> Misplayed Hands ({playMistakeCount})
+          </button>
+        </div>
       </div>
+
+      {chartOpen && (
+        <StrategyChartPanel
+          rules={DEFAULT_TABLE_RULES}
+          highlight={
+            chartHighlightOverride ??
+            (answerFeedback
+              ? getChartHighlightTarget(question.playerCards, question.dealerUpcard, canSplit)
+              : null)
+          }
+          onClose={() => {
+            setChartOpen(false);
+            setChartHighlightOverride(null);
+          }}
+        />
+      )}
+
+      {historyOpen && (
+        <MistakeHistoryPanel
+          mistakes={mistakeHistory}
+          onClear={onClearMistakes}
+          onRemove={onRemoveMistake}
+          onInspectOnChart={(m) => {
+            const hl =
+              m.playerCards && m.dealerUpcard
+                ? getChartHighlightTarget(m.playerCards, m.dealerUpcard, true)
+                : null;
+            setChartHighlightOverride(hl);
+            setChartOpen(true);
+            setHistoryOpen(false);
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
 
       <div className="panel drill-stage">
         <div className="strategy-meta-bar">

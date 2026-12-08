@@ -42,8 +42,8 @@ export const SOFT_CHART: Record<number, Record<DealerCol, ChartCode>> = {
   15: { 2: 'H', 3: 'H', 4: 'D', 5: 'D', 6: 'D', 7: 'H', 8: 'H', 9: 'H', 10: 'H', 11: 'H' },
   16: { 2: 'H', 3: 'H', 4: 'D', 5: 'D', 6: 'D', 7: 'H', 8: 'H', 9: 'H', 10: 'H', 11: 'H' },
   17: { 2: 'H', 3: 'D', 4: 'D', 5: 'D', 6: 'D', 7: 'H', 8: 'H', 9: 'H', 10: 'H', 11: 'H' },
-  18: { 2: 'Ds', 3: 'Ds', 4: 'Ds', 5: 'Ds', 6: 'Ds', 7: 'S', 8: 'S', 9: 'H', 10: 'H', 11: 'H' },
-  19: { 2: 'S', 3: 'S', 4: 'S', 5: 'S', 6: 'Ds', 7: 'S', 8: 'S', 9: 'S', 10: 'S', 11: 'S' },
+  18: { 2: 'S', 3: 'Ds', 4: 'Ds', 5: 'Ds', 6: 'Ds', 7: 'S', 8: 'S', 9: 'H', 10: 'H', 11: 'H' },
+  19: { 2: 'S', 3: 'S', 4: 'S', 5: 'S', 6: 'S', 7: 'S', 8: 'S', 9: 'S', 10: 'S', 11: 'S' },
   20: { 2: 'S', 3: 'S', 4: 'S', 5: 'S', 6: 'S', 7: 'S', 8: 'S', 9: 'S', 10: 'S', 11: 'S' },
 };
 
@@ -250,6 +250,145 @@ function getBasicStrategyAction(params: StrategyDecisionParams): {
   };
 }
 
+function getBasicStrategyReason(
+  keyLabel: string,
+  handCategory: 'pair' | 'soft' | 'hard',
+  dealerLabel: string,
+  action: PlayerAction,
+  total: number,
+  dealerCol: DealerCol
+): string {
+  const base = `Basic Strategy: ${keyLabel} vs ${dealerLabel} → ${action.toUpperCase()}.`;
+  if (action === 'surrender') {
+    return `${base} Late surrender saves half your bet against a high-equity dealer ${dealerLabel}.`;
+  }
+  if (handCategory === 'pair') {
+    if (action === 'split') {
+      if (keyLabel.includes('Aces') || keyLabel.includes('8s')) {
+        return `${base} Always split Aces and 8s to turn weak/mediocre totals into two strong starting hands.`;
+      }
+      return `${base} Splitting exploits the dealer's bust-prone ${dealerLabel} upcard (especially with DAS).`;
+    }
+    if (keyLabel.includes('10s')) {
+      return `${base} Never split 10s in Basic Strategy — 20 already wins ~80% of the time.`;
+    }
+    if (keyLabel.includes('5s')) {
+      return `${base} Treat 5,5 as Hard 10 (never split) to double down or draw onto a strong base.`;
+    }
+  }
+  if (handCategory === 'soft') {
+    if (action === 'double') {
+      return `${base} Soft hands cannot bust on one card, making doubles vs dealer ${dealerLabel} strongly +EV.`;
+    }
+    if (total === 18 && dealerCol >= 9) {
+      return `${base} Soft 18 is an underdog vs dealer ${dealerLabel}; hitting improves your EV without bust risk.`;
+    }
+  }
+  if (action === 'double') {
+    return `${base} Strong base total (${total}) gives high odds of landing 19–21 against dealer ${dealerLabel}.`;
+  }
+  if (total === 12 && (dealerCol === 2 || dealerCol === 3)) {
+    return `${base} Hitting 12 vs ${dealerLabel} loses less long-term than standing on a weak 12.`;
+  }
+  if (total >= 13 && total <= 16 && dealerCol >= 7) {
+    return `${base} Dealer ${dealerLabel} is likely to make 17+, so hitting stiff ${total} outperforms standing.`;
+  }
+  if (total >= 12 && total <= 16 && dealerCol <= 6) {
+    return `${base} Let the dealer bust their weak ${dealerLabel} upcard rather than risking a bust.`;
+  }
+  return base;
+}
+
+export interface ChartHighlightTarget {
+  section: 'pair' | 'soft' | 'hard';
+  rowKey: number;
+  dealerCol?: DealerCol;
+  handLabel: string;
+}
+
+export function getEffectiveCharts(rules: TableRules): {
+  hard: Record<number, Record<DealerCol, ChartCode>>;
+  soft: Record<number, Record<DealerCol, ChartCode>>;
+  pairs: Record<number, Record<DealerCol, ChartCode>>;
+} {
+  const hard: Record<number, Record<DealerCol, ChartCode>> = {};
+  for (const [k, row] of Object.entries(HARD_CHART)) {
+    hard[Number(k)] = { ...row };
+  }
+  const soft: Record<number, Record<DealerCol, ChartCode>> = {};
+  for (const [k, row] of Object.entries(SOFT_CHART)) {
+    soft[Number(k)] = { ...row };
+  }
+  const pairs: Record<number, Record<DealerCol, ChartCode>> = {};
+  for (const [k, row] of Object.entries(PAIR_CHART)) {
+    pairs[Number(k)] = { ...row };
+  }
+
+  if (rules.hitSoft17) {
+    hard[11][11] = 'D';
+    hard[15][11] = 'Rh';
+    hard[17][11] = 'Rs';
+    soft[18][2] = 'Ds';
+    soft[19][6] = 'Ds';
+    pairs[8][11] = 'Rp';
+  }
+
+  if (!rules.doubleAfterSplit) {
+    for (const pairKey of Object.keys(pairs)) {
+      const p = Number(pairKey);
+      for (const col of DEALER_COLS) {
+        if (pairs[p][col] === 'Ph') pairs[p][col] = 'H';
+      }
+    }
+  }
+
+  if (!rules.lateSurrender) {
+    for (const rowKey of Object.keys(hard)) {
+      const r = Number(rowKey);
+      for (const col of DEALER_COLS) {
+        if (hard[r][col] === 'Rh') hard[r][col] = 'H';
+        if (hard[r][col] === 'Rs') hard[r][col] = 'S';
+      }
+    }
+    if (pairs[8][11] === 'Rp') pairs[8][11] = 'P';
+  }
+
+  return { hard, soft, pairs };
+}
+
+export function getChartHighlightTarget(
+  playerCards: readonly Card[],
+  dealerUpcard?: Card,
+  canSplit = true
+): ChartHighlightTarget | null {
+  if (playerCards.length === 0) return null;
+  const evalHand = evaluateHand(playerCards);
+  const dealerCol = dealerUpcard ? getDealerCol(dealerUpcard) : undefined;
+
+  if (canSplit && evalHand.isPair) {
+    const pairVal = cardNumericValue(playerCards[0].rank);
+    const label = pairVal === 11 ? 'Pair of Aces' : `Pair of ${pairVal}s`;
+    return { section: 'pair', rowKey: pairVal, dealerCol, handLabel: label };
+  }
+
+  if (evalHand.isSoft && evalHand.total >= 13 && evalHand.total <= 20) {
+    return {
+      section: 'soft',
+      rowKey: evalHand.total,
+      dealerCol,
+      handLabel: `Soft ${evalHand.total}`,
+    };
+  }
+
+  const clampedTotal = Math.max(5, Math.min(21, evalHand.total));
+  return {
+    section: 'hard',
+    rowKey: clampedTotal,
+    dealerCol,
+    handLabel: `Hard ${clampedTotal}`,
+  };
+}
+
 export function getOptimalDecision(params: StrategyDecisionParams): StrategyDecisionResult {
   const dealerCol = getDealerCol(params.dealerUpcard);
   const dealerLabel = dealerCol === 11 ? 'A' : String(dealerCol);
@@ -264,7 +403,14 @@ export function getOptimalDecision(params: StrategyDecisionParams): StrategyDeci
       action: basic.action,
       basicAction: basic.action,
       isDeviation: false,
-      reason: `Basic Strategy: ${basic.keyLabel} vs ${dealerLabel} -> ${basic.action.toUpperCase()}.`,
+      reason: getBasicStrategyReason(
+        basic.keyLabel,
+        basic.handCategory,
+        dealerLabel,
+        basic.action,
+        evalHand.total,
+        dealerCol
+      ),
     };
   }
 
@@ -506,6 +652,13 @@ export function getOptimalDecision(params: StrategyDecisionParams): StrategyDeci
     action: basic.action,
     basicAction: basic.action,
     isDeviation: false,
-    reason: `Basic Strategy: ${basic.keyLabel} vs ${dealerLabel} -> ${basic.action.toUpperCase()}.`,
+    reason: getBasicStrategyReason(
+      basic.keyLabel,
+      basic.handCategory,
+      dealerLabel,
+      basic.action,
+      evalHand.total,
+      dealerCol
+    ),
   };
 }
