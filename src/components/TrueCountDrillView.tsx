@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Layers, RefreshCw } from 'lucide-react';
+import { isEditableElement } from '../App';
 import {
   getExactTrueCount,
   getRecommendedBetUnits,
@@ -44,6 +45,7 @@ export function TrueCountDrillView({
   const [estDecksLeft, setEstDecksLeft] = useState<number>(3);
   const [userTc, setUserTc] = useState<string>('0');
   const [userBetUnits, setUserBetUnits] = useState<number>(1);
+  const tcInputRef = useRef<HTMLInputElement>(null);
   const [submitted, setSubmitted] = useState<{
     isDecksOk: boolean;
     isTcOk: boolean;
@@ -54,15 +56,18 @@ export function TrueCountDrillView({
     recommendedUnits: number;
   } | null>(null);
 
-  const nextScenario = (filterOverride?: 'mix' | 6 | 8) => {
-    const activeFilter = filterOverride ?? deckFilter;
-    const next = generateScenario(activeFilter === 'mix' ? undefined : activeFilter);
-    setScenario(next);
-    setEstDecksLeft(Math.round((next.totalDecks / 2) * 2) / 2);
-    setUserTc('');
-    setUserBetUnits(1);
-    setSubmitted(null);
-  };
+  const nextScenario = useCallback(
+    (filterOverride?: 'mix' | 6 | 8) => {
+      const activeFilter = filterOverride ?? deckFilter;
+      const next = generateScenario(activeFilter === 'mix' ? undefined : activeFilter);
+      setScenario(next);
+      setEstDecksLeft(Math.round((next.totalDecks / 2) * 2) / 2);
+      setUserTc('');
+      setUserBetUnits(1);
+      setSubmitted(null);
+    },
+    [deckFilter]
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +102,55 @@ export function TrueCountDrillView({
       standardTc,
       recommendedUnits,
     });
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || e.key === '?') return;
+      if (e.key === '[' || e.key === ']') return;
+
+      const key = e.key.toLowerCase();
+      if (submitted) {
+        if (e.code === 'Space' || key === 'enter') {
+          e.preventDefault();
+          nextScenario();
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === '-') {
+        e.preventDefault();
+        setEstDecksLeft((d) => Math.max(0.5, Math.round((d - 0.5) * 2) / 2));
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === '=' || e.key === '+') {
+        e.preventDefault();
+        setEstDecksLeft((d) =>
+          Math.min(scenario.totalDecks - 0.5, Math.round((d + 0.5) * 2) / 2)
+        );
+        return;
+      }
+      if (/^[1-5]$/.test(e.key)) {
+        const tiers = [1, 2, 4, 8, 12];
+        const chosen = tiers[Number(e.key) - 1];
+        if (chosen !== undefined) {
+          e.preventDefault();
+          setUserBetUnits(chosen);
+        }
+        return;
+      }
+      if (key === 't') {
+        e.preventDefault();
+        tcInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [nextScenario, scenario.totalDecks, submitted]);
 
   return (
     <div className="view-stack">
@@ -220,6 +273,7 @@ export function TrueCountDrillView({
                 2. True Count (RC ÷ Decks Left, truncated toward 0):
               </label>
               <input
+                ref={tcInputRef}
                 id="tc-answer-input"
                 type="number"
                 className="number-input mono"
@@ -249,9 +303,14 @@ export function TrueCountDrillView({
             </div>
 
             {!submitted ? (
-              <button type="submit" className="btn btn--primary">
-                <Check size={16} /> Check Estimation
-              </button>
+              <>
+                <button type="submit" className="btn btn--primary">
+                  <Check size={16} /> Check Estimation
+                </button>
+                <p className="muted tiny">
+                  Shortcuts: ←/→ Decks ±0.5 • T Focus True Count • 1–5 Bet Units • Enter Submit
+                </p>
+              </>
             ) : (
               <div className="tc-result-panel">
                 <div
@@ -301,7 +360,7 @@ export function TrueCountDrillView({
                   className="btn btn--primary"
                   onClick={() => nextScenario()}
                 >
-                  <RefreshCw size={16} /> Next Scenario
+                  <RefreshCw size={16} /> Next Scenario (Space)
                 </button>
               </div>
             )}

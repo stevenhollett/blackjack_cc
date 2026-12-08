@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Brain, History, RefreshCw } from 'lucide-react';
+import { isEditableElement } from '../App';
 import { formatCard, RANKS, SUITS } from '../engine/shoe';
 import {
   ChartHighlightTarget,
@@ -348,8 +349,49 @@ export function StrategyDrillView({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || e.key === '?') return;
+      if (e.key === '[' || e.key === ']') return;
+
       const key = e.key.toLowerCase();
+      if (e.key === 'Escape') {
+        if (chartOpen) {
+          e.preventDefault();
+          setChartOpen(false);
+          setChartHighlightOverride(null);
+        } else if (historyOpen) {
+          e.preventDefault();
+          setHistoryOpen(false);
+        }
+        return;
+      }
+
+      if (key === 'g') {
+        e.preventDefault();
+        setChartHighlightOverride(null);
+        setChartOpen((v) => !v);
+        setHistoryOpen(false);
+        return;
+      }
+
+      if (key === 'm') {
+        e.preventDefault();
+        setHistoryOpen((v) => !v);
+        setChartOpen(false);
+        return;
+      }
+
+      if (/^[1-5]$/.test(e.key)) {
+        const cats: DrillCategory[] = ['all', 'hard', 'soft', 'pairs', 'deviations'];
+        const chosen = cats[Number(e.key) - 1];
+        if (chosen) {
+          e.preventDefault();
+          setCategory(chosen);
+          nextQuestion(chosen);
+        }
+        return;
+      }
+
       if (answerFeedback) {
         if (e.code === 'Space' || key === 'enter') {
           e.preventDefault();
@@ -374,7 +416,15 @@ export function StrategyDrillView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [answerFeedback, handleInsuranceAnswer, handlePlayAnswer, nextQuestion, question]);
+  }, [
+    answerFeedback,
+    chartOpen,
+    handleInsuranceAnswer,
+    handlePlayAnswer,
+    historyOpen,
+    nextQuestion,
+    question,
+  ]);
 
   const canSplit =
     question.playerCards[0].rank === question.playerCards[1].rank;

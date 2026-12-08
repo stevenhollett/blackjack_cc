@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -49,6 +49,7 @@ import {
   MistakeRecord,
   TrainerPreferences,
 } from '../state/useTrainerStats';
+import { isEditableElement } from '../App';
 import { DiscardTray } from './DiscardTray';
 import { MistakeHistoryPanel } from './MistakeHistoryPanel';
 import { PlayingCard } from './PlayingCard';
@@ -159,6 +160,7 @@ export function BlackjackTableView({
   const [selfRcInput, setSelfRcInput] = useState<string>('');
   const [selfTcInput, setSelfTcInput] = useState<string>('');
   const [selfCheckResult, setSelfCheckResult] = useState<CoachMessage | null>(null);
+  const selfRcInputRef = useRef<HTMLInputElement>(null);
 
   const [handsSinceQuiz, setHandsSinceQuiz] = useState<number>(0);
   const [spotCheckOpen, setSpotCheckOpen] = useState<boolean>(false);
@@ -267,22 +269,25 @@ export function BlackjackTableView({
     }
   };
 
-  const toggleCountHidden = () => {
+  const toggleCountHidden = useCallback(() => {
     const nextHidden = !countHidden;
     onUpdatePreferences({ countHidden: nextHidden });
     setPeekActive(false);
     setSelfCheckResult(null);
-  };
+  }, [countHidden, onUpdatePreferences]);
 
-  const openChart = (
-    tab: 'basic' | 'betting' | 'deviations' = 'basic',
-    highlight: ChartHighlightTarget | null = null
-  ) => {
-    setChartTab(tab);
-    setChartHighlightOverride(highlight);
-    setChartOpen(true);
-    setHistoryOpen(false);
-  };
+  const openChart = useCallback(
+    (
+      tab: 'basic' | 'betting' | 'deviations' = 'basic',
+      highlight: ChartHighlightTarget | null = null
+    ) => {
+      setChartTab(tab);
+      setChartHighlightOverride(highlight);
+      setChartOpen(true);
+      setHistoryOpen(false);
+    },
+    []
+  );
 
   const finalizeRound = useCallback(
     (
@@ -512,66 +517,84 @@ export function BlackjackTableView({
     spotCheckOpen,
   ]);
 
-  const handleInsuranceChoice = (takeInsurance: boolean) => {
-    if (phase !== 'insurance' || !playerHands[0] || !dealerCards[0]) return;
-    const advice = getInsuranceAdvice(trueCount, useDeviations);
-    const isOptimal = takeInsurance === advice.takeInsurance;
-    onRecordPlay(isOptimal);
-    const userAction = takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
-    const recAction = advice.takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
+  const handleInsuranceChoice = useCallback(
+    (takeInsurance: boolean) => {
+      if (phase !== 'insurance' || !playerHands[0] || !dealerCards[0]) return;
+      const advice = getInsuranceAdvice(trueCount, useDeviations);
+      const isOptimal = takeInsurance === advice.takeInsurance;
+      onRecordPlay(isOptimal);
+      const userAction = takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
+      const recAction = advice.takeInsurance ? 'TAKE INSURANCE' : 'DECLINE INSURANCE';
 
-    setPlayCoach({
-      ok: isOptimal,
-      title: isOptimal
-        ? takeInsurance
-          ? 'Sharp Deviation! Took Insurance'
-          : 'Correct! Declined Insurance'
-        : `Strategy Coach: ${recAction}`,
-      detail: advice.reason,
-    });
-
-    if (!isOptimal) {
-      const handLabel = `Insurance (${playerHands[0].cards.map(formatCard).join(' ')}) vs A`;
-      onAddMistake({
-        kind: 'play',
-        source: 'table',
-        handLabel,
-        playerCards: [...playerHands[0].cards],
-        dealerUpcard: dealerCards[0],
-        userAction,
-        recommendedAction: recAction,
-        isDeviation: advice.isDeviation,
-        runningCount: visibleRunningCount,
-        trueCount,
-        decksRemaining,
-        reason: advice.reason,
+      setPlayCoach({
+        ok: isOptimal,
+        title: isOptimal
+          ? takeInsurance
+            ? 'Sharp Deviation! Took Insurance'
+            : 'Correct! Declined Insurance'
+          : `Strategy Coach: ${recAction}`,
+        detail: advice.reason,
       });
-      if (basicStrategyCoachEnabled) {
-        setPlayMisplayAlert({
+
+      if (!isOptimal) {
+        const handLabel = `Insurance (${playerHands[0].cards.map(formatCard).join(' ')}) vs A`;
+        onAddMistake({
+          kind: 'play',
+          source: 'table',
           handLabel,
+          playerCards: [...playerHands[0].cards],
+          dealerUpcard: dealerCards[0],
           userAction,
           recommendedAction: recAction,
+          isDeviation: advice.isDeviation,
+          runningCount: visibleRunningCount,
+          trueCount,
+          decksRemaining,
           reason: advice.reason,
-          highlight: null,
         });
+        if (basicStrategyCoachEnabled) {
+          setPlayMisplayAlert({
+            handLabel,
+            userAction,
+            recommendedAction: recAction,
+            reason: advice.reason,
+            highlight: null,
+          });
+        }
+      } else {
+        setPlayMisplayAlert(null);
       }
-    } else {
-      setPlayMisplayAlert(null);
-    }
 
-    const insAmt = takeInsurance ? betUnits * 0.5 : 0;
-    setInsuranceUnits(insAmt);
+      const insAmt = takeInsurance ? betUnits * 0.5 : 0;
+      setInsuranceUnits(insAmt);
 
-    const playerEval = evaluateHand(playerHands[0].cards, false);
-    const dealerEval = evaluateHand(dealerCards, false);
+      const playerEval = evaluateHand(playerHands[0].cards, false);
+      const dealerEval = evaluateHand(dealerCards, false);
 
-    if (playerEval.isBlackjack || dealerEval.isBlackjack) {
-      finalizeRound(playerHands, dealerCards, insAmt, shoe, shoeCursor);
-      return;
-    }
+      if (playerEval.isBlackjack || dealerEval.isBlackjack) {
+        finalizeRound(playerHands, dealerCards, insAmt, shoe, shoeCursor);
+        return;
+      }
 
-    setPhase('playing');
-  };
+      setPhase('playing');
+    },
+    [
+      basicStrategyCoachEnabled,
+      betUnits,
+      dealerCards,
+      decksRemaining,
+      finalizeRound,
+      onAddMistake,
+      onRecordPlay,
+      phase,
+      playerHands,
+      shoe,
+      shoeCursor,
+      trueCount,
+      useDeviations,
+      visibleRunningCount,
+    ]
+  );
 
   const advanceOrSettle = useCallback(
     (updatedHands: PlayerHandState[], currentIdx: number, nextCursor: number) => {
@@ -761,25 +784,145 @@ export function BlackjackTableView({
     ]
   );
 
-  // Keyboard shortcuts
+  // Zero-mouse keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || e.key === '?') return;
+      if (e.key === '[' || e.key === ']') return;
+
       const key = e.key.toLowerCase();
+
+      if (e.key === 'Escape') {
+        if (chartOpen) {
+          e.preventDefault();
+          setChartOpen(false);
+          setChartHighlightOverride(null);
+          return;
+        }
+        if (historyOpen) {
+          e.preventDefault();
+          setHistoryOpen(false);
+          return;
+        }
+        if (showRulesDrawer) {
+          e.preventDefault();
+          setShowRulesDrawer(false);
+          return;
+        }
+        return;
+      }
+
+      if (key === 'r' && e.shiftKey) {
+        e.preventDefault();
+        resetShoe();
+        return;
+      }
+
+      if (key === 'b') {
+        e.preventDefault();
+        onUpdatePreferences({ basicStrategyCoachEnabled: !basicStrategyCoachEnabled });
+        return;
+      }
+      if (key === 'v') {
+        e.preventDefault();
+        onUpdatePreferences({ betSizingCoachEnabled: !betSizingCoachEnabled });
+        return;
+      }
+      if (key === 'k') {
+        e.preventDefault();
+        toggleCountHidden();
+        return;
+      }
       if (key === 'c' && countHidden) {
+        e.preventDefault();
         setPeekActive((p) => !p);
         return;
       }
-      if (phase === 'betting' && !spotCheckOpen && (e.code === 'Space' || key === 'enter')) {
+      if (key === 't') {
         e.preventDefault();
-        dealNewHand();
+        if (!countHidden) {
+          onUpdatePreferences({ countHidden: true });
+          setPeekActive(false);
+          setSelfCheckResult(null);
+          window.setTimeout(() => selfRcInputRef.current?.focus(), 0);
+        } else if (selfCheckResult) {
+          setSelfCheckResult(null);
+          setSelfRcInput('');
+          setSelfTcInput('');
+        } else {
+          setPeekActive(false);
+          window.setTimeout(() => selfRcInputRef.current?.focus(), 0);
+        }
         return;
       }
+      if (key === 'g') {
+        e.preventDefault();
+        if (chartOpen) {
+          setChartOpen(false);
+          setChartHighlightOverride(null);
+        } else {
+          openChart('basic', null);
+        }
+        return;
+      }
+      if (key === 'm') {
+        e.preventDefault();
+        setHistoryOpen((v) => !v);
+        setChartOpen(false);
+        return;
+      }
+      if (key === 'o') {
+        e.preventDefault();
+        setShowRulesDrawer((v) => !v);
+        return;
+      }
+
+      if (phase === 'betting' && !spotCheckOpen) {
+        if (/^[1-5]$/.test(e.key)) {
+          const tier = spreadChips[Number(e.key) - 1];
+          if (tier !== undefined) {
+            e.preventDefault();
+            setBetUnits(tier);
+          }
+          return;
+        }
+        if (e.key === '-' || e.key === '_' || e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setBetUnits((u) => Math.max(1, u - 1));
+          return;
+        }
+        if (e.key === '+' || e.key === '=' || e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setBetUnits((u) => Math.min(15, u + 1));
+          return;
+        }
+        if (e.code === 'Space' || key === 'enter') {
+          e.preventDefault();
+          dealNewHand();
+          return;
+        }
+      }
+
+      if (phase === 'insurance') {
+        if (key === 'y') {
+          e.preventDefault();
+          handleInsuranceChoice(true);
+          return;
+        }
+        if (key === 'n' || e.code === 'Space') {
+          e.preventDefault();
+          handleInsuranceChoice(false);
+          return;
+        }
+      }
+
       if (phase === 'settled' && (e.code === 'Space' || key === 'enter')) {
         e.preventDefault();
         prepareNextBettingRound();
         return;
       }
+
       if (phase === 'playing') {
         if (key === 'h') handlePlayerAction('hit');
         if (key === 's') handlePlayerAction('stand');
@@ -791,15 +934,27 @@ export function BlackjackTableView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    basicStrategyCoachEnabled,
+    betSizingCoachEnabled,
     canDouble,
     canSplit,
     canSurrender,
+    chartOpen,
     countHidden,
     dealNewHand,
+    handleInsuranceChoice,
     handlePlayerAction,
+    historyOpen,
+    onUpdatePreferences,
+    openChart,
     phase,
     prepareNextBettingRound,
+    resetShoe,
+    selfCheckResult,
+    showRulesDrawer,
     spotCheckOpen,
+    spreadChips,
+    toggleCountHidden,
   ]);
 
   const submitSelfCountTest = (e: React.FormEvent) => {
@@ -833,6 +988,9 @@ export function BlackjackTableView({
         1
       )} | True Count: ${actualTcStr} | Optimal Bet: ${recommendedBet.units}u`,
     });
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   };
 
   const submitSpotCheck = (e: React.FormEvent) => {
@@ -856,6 +1014,9 @@ export function BlackjackTableView({
       }`,
     });
     setHandsSinceQuiz(0);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   };
 
   const handleInspectMistake = (mistake: MistakeRecord) => {
@@ -904,8 +1065,9 @@ export function BlackjackTableView({
             type="button"
             className={`btn btn--ghost btn--sm ${showRulesDrawer ? 'is-active' : ''}`}
             onClick={() => setShowRulesDrawer((v) => !v)}
+            title="Shortcut: O"
           >
-            <Settings2 size={15} /> Table Rules
+            <Settings2 size={15} /> Table Rules (O)
           </button>
         </div>
       </div>
@@ -917,6 +1079,7 @@ export function BlackjackTableView({
             type="button"
             className={`mode-toggle-pill ${basicStrategyCoachEnabled ? 'is-on' : ''}`}
             aria-pressed={basicStrategyCoachEnabled}
+            title="Shortcut: B"
             onClick={() =>
               onUpdatePreferences({
                 basicStrategyCoachEnabled: !basicStrategyCoachEnabled,
@@ -924,13 +1087,14 @@ export function BlackjackTableView({
             }
           >
             <GraduationCap size={15} />
-            <span>Basic Strategy Mode: {basicStrategyCoachEnabled ? 'ON' : 'OFF'}</span>
+            <span>Basic Strategy Mode: {basicStrategyCoachEnabled ? 'ON' : 'OFF'} (B)</span>
           </button>
 
           <button
             type="button"
             className={`mode-toggle-pill ${betSizingCoachEnabled ? 'is-on' : ''}`}
             aria-pressed={betSizingCoachEnabled}
+            title="Shortcut: V"
             onClick={() =>
               onUpdatePreferences({
                 betSizingCoachEnabled: !betSizingCoachEnabled,
@@ -938,17 +1102,18 @@ export function BlackjackTableView({
             }
           >
             <TrendingUp size={15} />
-            <span>Bet Sizing Mode: {betSizingCoachEnabled ? 'ON' : 'OFF'}</span>
+            <span>Bet Sizing Mode: {betSizingCoachEnabled ? 'ON' : 'OFF'} (V)</span>
           </button>
 
           <button
             type="button"
             className={`mode-toggle-pill ${countHidden ? 'is-masked' : ''}`}
             aria-pressed={countHidden}
+            title="Shortcut: K"
             onClick={toggleCountHidden}
           >
             {countHidden ? <EyeOff size={15} /> : <Eye size={15} />}
-            <span>{countHidden ? 'Count Hidden (Self-Test)' : 'Hide Count'}</span>
+            <span>{countHidden ? 'Count Hidden (K)' : 'Hide Count (K)'}</span>
           </button>
         </div>
 
@@ -956,6 +1121,7 @@ export function BlackjackTableView({
           <button
             type="button"
             className={`btn btn--sm ${chartOpen ? 'btn--primary' : 'btn--secondary'}`}
+            title="Shortcut: G"
             onClick={() => {
               if (chartOpen) {
                 setChartOpen(false);
@@ -964,18 +1130,19 @@ export function BlackjackTableView({
               }
             }}
           >
-            <BookOpen size={15} /> {chartOpen ? 'Hide Chart' : 'Strategy Chart'}
+            <BookOpen size={15} /> {chartOpen ? 'Hide Chart (G)' : 'Strategy Chart (G)'}
           </button>
 
           <button
             type="button"
             className={`btn btn--sm ${historyOpen ? 'btn--primary' : 'btn--secondary'}`}
+            title="Shortcut: M"
             onClick={() => {
               setHistoryOpen((v) => !v);
               setChartOpen(false);
             }}
           >
-            <History size={15} /> Misplayed Hands ({playMistakeCount})
+            <History size={15} /> Misplayed Hands ({playMistakeCount}) (M)
           </button>
         </div>
       </div>
@@ -1334,13 +1501,15 @@ export function BlackjackTableView({
                 <div className="bet-chips-group">
                   <span className="muted">
                     Bet Units (1u = ${unitSize},{' '}
-                    {betSpreadProfile === 'conservative-1-6' ? '1–6' : '1–12'} spread):
+                    {betSpreadProfile === 'conservative-1-6' ? '1–6' : '1–12'} spread • Keys 1–5,
+                    -/+):
                   </span>
                   <div className="bet-unit-row">
-                    {spreadChips.map((u) => (
+                    {spreadChips.map((u, idx) => (
                       <button
                         key={u}
                         type="button"
+                        title={`Shortcut: ${idx + 1}`}
                         className={`btn btn--chip mono ${betUnits === u ? 'is-selected' : ''}`}
                         onClick={() => setBetUnits(u)}
                       >
@@ -1383,14 +1552,14 @@ export function BlackjackTableView({
                     className="btn btn--primary"
                     onClick={() => handleInsuranceChoice(true)}
                   >
-                    Take Insurance
+                    Take Insurance (Y)
                   </button>
                   <button
                     type="button"
                     className="btn btn--secondary"
                     onClick={() => handleInsuranceChoice(false)}
                   >
-                    Decline Insurance
+                    Decline Insurance (N)
                   </button>
                 </div>
               </div>
@@ -1548,12 +1717,14 @@ export function BlackjackTableView({
             ) : (
               <div className="self-test-box">
                 <p className="muted tiny">
-                  Count is hidden. Keep the count mentally and test yourself anytime:
+                  Count is hidden. Keep the count mentally and press <kbd className="kbd-hint">T</kbd>{' '}
+                  to test yourself anytime:
                 </p>
                 <form className="self-test-form" onSubmit={submitSelfCountTest}>
                   <label>
                     <span>Your Running Count</span>
                     <input
+                      ref={selfRcInputRef}
                       type="number"
                       className="number-input mono"
                       value={selfRcInput}

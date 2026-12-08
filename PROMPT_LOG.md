@@ -43,3 +43,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   4. Built `StrategyChartPanel.tsx` (rule-matched Basic Strategy matrices with active spot highlight, Bet Sizing Strategy guide, and Illustrious 18 reference) and `MistakeHistoryPanel.tsx` (Misplayed Hands, Mis-Bets, top recurring leaks, and Chart inspection).
   5. Upgraded `BlackjackTableView.tsx` and `StrategyDrillView.tsx` with toggleable Basic Strategy Mode & Bet Sizing Mode alerts, `Hide Count` + inline `Test Your Count` self-check, Strategy Chart drawer, and Misplayed Hands review.
   6. Added unit and React Testing Library UI integration tests (`TableLearningFeatures.test.tsx`), verified `npm run test` and `npm run build`, bumped version to `0.3.0`, and pushed `main` and `gh-pages` to GitHub.
+
+### Turn 4: Add Complete Mouse-Free Keyboard Shortcuts (`v0.4.0`)
+- **Prompt**:
+  > Add keyboard shortcuts so I don't need to use the mouse
+- **Actions Taken**:
+  1. Created `src/components/KeyboardShortcutsModal.tsx` (`?` cheat-sheet dialog) and added global tab shortcuts (`Alt+1`–`Alt+5`, `[` / `]`, `?`, `Esc` blur/close) in `src/App.tsx`.
+  2. Expanded `BlackjackTableView.tsx` keyboard controls to cover bet tier selection (`1`–`5`), `±1u` adjustment (`-`/`+`/`←`/`→`), Insurance (`Y`/`N`/`Space`), play actions (`H`/`S`/`D`/`P`/`R`), learning toggles (`B`, `V`, `K`, `C`, `T` focusing self-test input), drawers (`G`, `M`, `O`), and `Shift+R` reshuffle.
+  3. Added zero-mouse keyboard shortcuts across `SpeedDrillView.tsx`, `TrueCountDrillView.tsx`, `StrategyDrillView.tsx`, and `AcademyView.tsx`.
+  4. Added `src/__tests__/KeyboardShortcuts.test.tsx`, bumped version to `0.4.0`, verified `npm run test` and `npm run build`, and pushed `main` and `gh-pages` to GitHub.

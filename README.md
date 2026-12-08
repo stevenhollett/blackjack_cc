@@ -2,7 +2,7 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.3.0`
+**Version**: `0.4.0`
 
 ## Live Demo / GitHub Pages
 
@@ -31,6 +31,18 @@ The app is configured for GitHub Pages at:
    - **Bet Sizing Mode**: Advises on favourable vs. unfavourable counts and alerts when you under-bet positive shoes or over-bet neutral/negative counts.
    - **Misplayed Hands & Bet History**: Persistent log of misplayed hands and mis-bets with card visuals, count context, recurring-leak summary, and one-click chart inspection.
    - Full multi-hand split support (up to 4 hands, split Aces), 3:2 natural Blackjack, Insurance, and persistent `localStorage` stats tracking accuracy, streaks, best 1-deck speed, and bankroll.
+
+## Keyboard Shortcuts (Mouse-Free Play)
+
+Press `?` anywhere in the app to open the interactive Keyboard Shortcuts modal (`Esc` closes open drawers/modals or blurs any focused input).
+
+- **Global Navigation**: `Alt+1`–`Alt+5` jump directly to tabs; `[` / `]` cycle previous/next tab.
+- **Blackjack Table**: `1`–`5` bet tier • `-`/`+` or `←`/`→` ±1u • `Space`/`Enter` Deal & Next Hand • `H`/`S`/`D`/`P`/`R` Hit/Stand/Double/Split/Surrender • `Y`/`N` Insurance • `B` Basic Strategy Mode • `V` Bet Sizing Mode • `K` Hide/Show Count • `C` Peek • `T` Test Your Count • `G` Strategy Chart • `M` Misplayed Hands • `O` Rules • `Shift+R` Reshuffle.
+- **Drills & Academy**:
+  - *Speed Drill*: `1`–`5` (pair net) or `1`–`3` / `← ↓ →` (single) • `Space` start/deal/next • `B` batch size • `M` mode • `A` auto-deal.
+  - *True Count Drill*: `←`/`→` Decks ±0.5 • `T` focus True Count • `1`–`5` bet tier • `Enter`/`Space` submit & next.
+  - *Strategy Drill*: `1`–`5` category • `H`/`S`/`D`/`P`/`R` play • `Y`/`N` insurance • `G` chart • `M` history • `Space` next.
+  - *Academy*: `1`–`5` module • `M` mark complete • `Space` next pair (Module 3).
 
 ## Development & Verification
 
@@ -61,6 +73,6 @@ blackjack_cc/
 │   └── styles.css       # Casino-slate & emerald dark theme
 ├── AGENTS.md            # Repository rules & guidelines
 ├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
-├── VERSION              # Semantic version (0.1.0)
+├── VERSION              # Semantic version (0.4.0)
 └── package.json
 ```

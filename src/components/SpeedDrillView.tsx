@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Gauge, Play, RotateCcw, Timer, Zap } from 'lucide-react';
+import { isEditableElement } from '../App';
 import { sumHiLoCount } from '../engine/counting';
 import { createDeck, createShoe, shuffleCards } from '../engine/shoe';
 import { Card } from '../engine/types';
@@ -149,23 +150,70 @@ export function SpeedDrillView({
       elapsed: elapsedSec,
     });
     setPhase('result');
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   };
 
   // Keyboard shortcuts for Reflex & Countdown
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || e.key === '?') return;
+      if (e.key === '[' || e.key === ']') return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'm') {
+        e.preventDefault();
+        setMode((prev) => (prev === 'reflex' ? 'countdown' : 'reflex'));
+        return;
+      }
+
       if (mode === 'reflex') {
-        if (batchSize === 1) {
-          if (e.key === 'ArrowLeft' || e.key === '-') submitReflexAnswer(-1);
-          if (e.key === 'ArrowDown' || e.key === '0') submitReflexAnswer(0);
-          if (e.key === 'ArrowRight' || e.key === '=' || e.key === '1') submitReflexAnswer(1);
-        }
-        if (e.code === 'Space' && reflexFeedback) {
+        if (key === 'b') {
           e.preventDefault();
-          nextReflexBatch(batchSize);
+          const nextSize: 1 | 2 = batchSize === 1 ? 2 : 1;
+          setBatchSize(nextSize);
+          nextReflexBatch(nextSize);
+          return;
         }
-      } else if (mode === 'countdown' && phase === 'running' && !autoPlay && e.code === 'Space') {
+        if (reflexFeedback) {
+          if (e.code === 'Space' || key === 'enter') {
+            e.preventDefault();
+            nextReflexBatch(batchSize);
+          }
+          return;
+        }
+        if (batchSize === 1) {
+          if (e.key === '1' || e.key === 'ArrowLeft' || e.key === '-') submitReflexAnswer(-1);
+          if (e.key === '2' || e.key === 'ArrowDown' || e.key === '0') submitReflexAnswer(0);
+          if (e.key === '3' || e.key === 'ArrowRight' || e.key === '=' || e.key === '+') {
+            submitReflexAnswer(1);
+          }
+        } else {
+          if (e.key === '1') submitReflexAnswer(-2);
+          if (e.key === '2' || e.key === 'ArrowLeft') submitReflexAnswer(-1);
+          if (e.key === '3' || e.key === 'ArrowDown') submitReflexAnswer(0);
+          if (e.key === '4' || e.key === 'ArrowRight') submitReflexAnswer(1);
+          if (e.key === '5') submitReflexAnswer(2);
+        }
+        return;
+      }
+
+      // Countdown mode
+      if (key === 'a') {
+        e.preventDefault();
+        setAutoPlay((prev) => !prev);
+        return;
+      }
+      if (phase === 'idle' || phase === 'result') {
+        if (e.code === 'Space' || key === 'enter') {
+          e.preventDefault();
+          startCountdown();
+        }
+        return;
+      }
+      if (phase === 'running' && !autoPlay && e.code === 'Space') {
         e.preventDefault();
         advanceCountdown();
       }
@@ -180,6 +228,7 @@ export function SpeedDrillView({
     nextReflexBatch,
     phase,
     reflexFeedback,
+    startCountdown,
     submitReflexAnswer,
   ]);
 
@@ -312,8 +361,8 @@ export function SpeedDrillView({
           ) : (
             <p className="muted center-note">
               {batchSize === 1
-                ? 'Shortcuts: Left Arrow (-1), Down Arrow (0), Right Arrow (+1)'
-                : 'Calculate the combined value of both cards as fast as possible.'}
+                ? 'Shortcuts: 1 (-1), 2 (0), 3 (+1) or ← / ↓ / → • B Batch • M Mode'
+                : 'Shortcuts: 1 (-2), 2 (-1), 3 (0), 4 (+1), 5 (+2) • B Batch • M Mode'}
             </p>
           )}
         </div>
@@ -383,7 +432,7 @@ export function SpeedDrillView({
                 the 2 mystery cards reveal to prove the deck balances to 0.
               </p>
               <button type="button" className="btn btn--primary" onClick={startCountdown}>
-                <Play size={16} /> Start Deck Countdown
+                <Play size={16} /> Start Deck Countdown (Space)
               </button>
             </div>
           )}
@@ -478,7 +527,7 @@ export function SpeedDrillView({
               </div>
 
               <button type="button" className="btn btn--primary" onClick={startCountdown}>
-                <RotateCcw size={16} /> Run Another Countdown
+                <RotateCcw size={16} /> Run Another Countdown (Space)
               </button>
             </div>
           )}

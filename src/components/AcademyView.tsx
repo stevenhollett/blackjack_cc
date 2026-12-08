@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, RefreshCw, Sparkles } from 'lucide-react';
+import { isEditableElement } from '../App';
 import {
   getHiLoTag,
   getRecommendedBetUnits,
@@ -81,19 +82,53 @@ export function AcademyView({ completedLessons, onToggleLesson }: AcademyViewPro
   const calcTc = getTrueCount(calcRc, calcDecksLeft);
   const calcSpread = getRecommendedBetUnits(calcTc);
 
-  const handleNextPair = () => {
+  const handleNextPair = useCallback(() => {
     if (pairIdx + 4 > pairDeck.length) {
       setPairDeck(shuffleCards(createDeck(0)));
       setPairIdx(0);
     } else {
       setPairIdx((prev) => prev + 2);
     }
-  };
+  }, [pairDeck.length, pairIdx]);
 
-  const handleResetPairs = () => {
+  const handleResetPairs = useCallback(() => {
     setPairDeck(shuffleCards(createDeck(0)));
     setPairIdx(0);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || e.key === '?') return;
+      if (e.key === '[' || e.key === ']') return;
+
+      const key = e.key.toLowerCase();
+      if (/^[1-5]$/.test(e.key)) {
+        const chosen = LESSONS[Number(e.key) - 1];
+        if (chosen) {
+          e.preventDefault();
+          setActiveLesson(chosen.id);
+        }
+        return;
+      }
+      if (key === 'm') {
+        e.preventDefault();
+        onToggleLesson(activeLesson);
+        return;
+      }
+      if (activeLesson === 'pair-cancel') {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handleNextPair();
+        } else if (key === 'r') {
+          e.preventDefault();
+          handleResetPairs();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeLesson, handleNextPair, handleResetPairs, onToggleLesson]);
 
   const isDone = completedLessons.includes(activeLesson);
 
