@@ -239,7 +239,7 @@ export function App() {
           CountEdge • Hi-Lo Advantage Play Trainer
           <span className="shortcut-only"> • Press ? for Shortcuts</span>
         </span>
-        <span className="version-badge mono">v0.4.1</span>
+        <span className="version-badge mono">v0.4.2</span>
       </footer>
     </div>
   );

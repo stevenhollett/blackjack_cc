@@ -61,3 +61,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Wrapped visible shortcut labels across `App.tsx`, `BlackjackTableView.tsx`, `SpeedDrillView.tsx`, `TrueCountDrillView.tsx`, and `StrategyDrillView.tsx` in `.shortcut-only`.
   3. Added mobile shortcut-label test coverage in `src/__tests__/KeyboardShortcuts.test.tsx`.
   4. Bumped version to `0.4.1`, verified `npm run test` and `npm run build`, and pushed `main` and `gh-pages` to GitHub.
+
+### Turn 6: Fix GitHub Pages Workflow Environment Protection Failure (`v0.4.2`)
+- **Prompt**:
+  > I'm getting this email: Deploy CountEdge to GitHub Pages: Some jobs were not successful (deploy / Failed in 1 second)
+- **Actions Taken**:
+  1. Inspected GitHub Actions job annotations via GitHub API and identified root cause: the repository's Pages `github-pages` environment protection rule permits only `gh-pages`, rejecting `actions/deploy-pages@v4` triggered from `main`.
+  2. Updated `.github/workflows/deploy.yml` to test, build, and force-push `./dist` (with `.nojekyll`) directly to the `gh-pages` branch on pushes to `main`.
+  3. Bumped semantic version to `0.4.2` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`.
+  4. Verified `npm run test` and `npm run build`, pushed `main`, and verified the live GitHub Actions workflow run succeeded.
