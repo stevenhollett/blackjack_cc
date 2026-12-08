@@ -591,7 +591,7 @@ export function StrategyDrillView({
               disabled={Boolean(answerFeedback)}
               onClick={() => handleInsuranceAnswer(true)}
             >
-              Take Insurance (Y)
+              Take Insurance<span className="shortcut-only"> (Y)</span>
             </button>
             <button
               type="button"
@@ -599,7 +599,7 @@ export function StrategyDrillView({
               disabled={Boolean(answerFeedback)}
               onClick={() => handleInsuranceAnswer(false)}
             >
-              Decline Insurance (N)
+              Decline Insurance<span className="shortcut-only"> (N)</span>
             </button>
           </div>
         ) : (
@@ -610,7 +610,7 @@ export function StrategyDrillView({
               disabled={Boolean(answerFeedback)}
               onClick={() => handlePlayAnswer('hit')}
             >
-              Hit (H)
+              Hit<span className="shortcut-only"> (H)</span>
             </button>
             <button
               type="button"
@@ -618,7 +618,7 @@ export function StrategyDrillView({
               disabled={Boolean(answerFeedback)}
               onClick={() => handlePlayAnswer('stand')}
             >
-              Stand (S)
+              Stand<span className="shortcut-only"> (S)</span>
             </button>
             <button
               type="button"
@@ -626,7 +626,7 @@ export function StrategyDrillView({
               disabled={Boolean(answerFeedback)}
               onClick={() => handlePlayAnswer('double')}
             >
-              Double (D)
+              Double<span className="shortcut-only"> (D)</span>
             </button>
             {canSplit && (
               <button
@@ -635,7 +635,7 @@ export function StrategyDrillView({
                 disabled={Boolean(answerFeedback)}
                 onClick={() => handlePlayAnswer('split')}
               >
-                Split (P)
+                Split<span className="shortcut-only"> (P)</span>
               </button>
             )}
             {question.canSurrender && (
@@ -645,7 +645,7 @@ export function StrategyDrillView({
                 disabled={Boolean(answerFeedback)}
                 onClick={() => handlePlayAnswer('surrender')}
               >
-                Surrender (R)
+                Surrender<span className="shortcut-only"> (R)</span>
               </button>
             )}
           </div>
@@ -667,7 +667,7 @@ export function StrategyDrillView({
               <p className="feedback-reason">{answerFeedback.reason}</p>
             </div>
             <button type="button" className="btn btn--primary" onClick={() => nextQuestion()}>
-              <RefreshCw size={15} /> Next Hand (Space)
+              <RefreshCw size={15} /> Next Hand<span className="shortcut-only"> (Space)</span>
             </button>
           </div>
         )}

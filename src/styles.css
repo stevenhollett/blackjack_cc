@@ -1955,3 +1955,11 @@ body {
   font-size: 0.76rem;
   font-weight: 700;
 }
+
+/* v0.4.1 Hide keyboard shortcut labels on mobile and touch devices */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .shortcut-only,
+  .kbd-hint {
+    display: none !important;
+  }
+}

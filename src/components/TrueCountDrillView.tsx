@@ -307,7 +307,7 @@ export function TrueCountDrillView({
                 <button type="submit" className="btn btn--primary">
                   <Check size={16} /> Check Estimation
                 </button>
-                <p className="muted tiny">
+                <p className="muted tiny shortcut-only">
                   Shortcuts: ←/→ Decks ±0.5 • T Focus True Count • 1–5 Bet Units • Enter Submit
                 </p>
               </>
@@ -360,7 +360,8 @@ export function TrueCountDrillView({
                   className="btn btn--primary"
                   onClick={() => nextScenario()}
                 >
-                  <RefreshCw size={16} /> Next Scenario (Space)
+                  <RefreshCw size={16} /> Next Scenario
+                  <span className="shortcut-only"> (Space)</span>
                 </button>
               </div>
             )}

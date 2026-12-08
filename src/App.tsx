@@ -151,7 +151,7 @@ export function App() {
         <div className="header-right-actions">
           <button
             type="button"
-            className="btn btn--ghost btn--sm"
+            className="btn btn--ghost btn--sm shortcut-only"
             onClick={() => setShortcutsOpen((prev) => !prev)}
             title="Show keyboard shortcuts (?)"
           >
@@ -235,8 +235,11 @@ export function App() {
       {shortcutsOpen && <KeyboardShortcutsModal onClose={() => setShortcutsOpen(false)} />}
 
       <footer className="app-footer">
-        <span>CountEdge • Hi-Lo Advantage Play Trainer • Press ? for Shortcuts</span>
-        <span className="version-badge mono">v0.4.0</span>
+        <span>
+          CountEdge • Hi-Lo Advantage Play Trainer
+          <span className="shortcut-only"> • Press ? for Shortcuts</span>
+        </span>
+        <span className="version-badge mono">v0.4.1</span>
       </footer>
     </div>
   );

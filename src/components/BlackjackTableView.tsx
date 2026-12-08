@@ -1067,7 +1067,7 @@ export function BlackjackTableView({
             onClick={() => setShowRulesDrawer((v) => !v)}
             title="Shortcut: O"
           >
-            <Settings2 size={15} /> Table Rules (O)
+            <Settings2 size={15} /> Table Rules<span className="shortcut-only"> (O)</span>
           </button>
         </div>
       </div>
@@ -1087,7 +1087,10 @@ export function BlackjackTableView({
             }
           >
             <GraduationCap size={15} />
-            <span>Basic Strategy Mode: {basicStrategyCoachEnabled ? 'ON' : 'OFF'} (B)</span>
+            <span>
+              Basic Strategy Mode: {basicStrategyCoachEnabled ? 'ON' : 'OFF'}
+              <span className="shortcut-only"> (B)</span>
+            </span>
           </button>
 
           <button
@@ -1102,7 +1105,10 @@ export function BlackjackTableView({
             }
           >
             <TrendingUp size={15} />
-            <span>Bet Sizing Mode: {betSizingCoachEnabled ? 'ON' : 'OFF'} (V)</span>
+            <span>
+              Bet Sizing Mode: {betSizingCoachEnabled ? 'ON' : 'OFF'}
+              <span className="shortcut-only"> (V)</span>
+            </span>
           </button>
 
           <button
@@ -1113,7 +1119,10 @@ export function BlackjackTableView({
             onClick={toggleCountHidden}
           >
             {countHidden ? <EyeOff size={15} /> : <Eye size={15} />}
-            <span>{countHidden ? 'Count Hidden (K)' : 'Hide Count (K)'}</span>
+            <span>
+              {countHidden ? 'Count Hidden' : 'Hide Count'}
+              <span className="shortcut-only"> (K)</span>
+            </span>
           </button>
         </div>
 
@@ -1130,7 +1139,8 @@ export function BlackjackTableView({
               }
             }}
           >
-            <BookOpen size={15} /> {chartOpen ? 'Hide Chart (G)' : 'Strategy Chart (G)'}
+            <BookOpen size={15} /> {chartOpen ? 'Hide Chart' : 'Strategy Chart'}
+            <span className="shortcut-only"> (G)</span>
           </button>
 
           <button
@@ -1142,7 +1152,8 @@ export function BlackjackTableView({
               setChartOpen(false);
             }}
           >
-            <History size={15} /> Misplayed Hands ({playMistakeCount}) (M)
+            <History size={15} /> Misplayed Hands ({playMistakeCount})
+            <span className="shortcut-only"> (M)</span>
           </button>
         </div>
       </div>
@@ -1501,8 +1512,8 @@ export function BlackjackTableView({
                 <div className="bet-chips-group">
                   <span className="muted">
                     Bet Units (1u = ${unitSize},{' '}
-                    {betSpreadProfile === 'conservative-1-6' ? '1–6' : '1–12'} spread • Keys 1–5,
-                    -/+):
+                    {betSpreadProfile === 'conservative-1-6' ? '1–6' : '1–12'} spread
+                    <span className="shortcut-only"> • Keys 1–5, -/+</span>):
                   </span>
                   <div className="bet-unit-row">
                     {spreadChips.map((u, idx) => (
@@ -1538,7 +1549,8 @@ export function BlackjackTableView({
                   </div>
                 </div>
                 <button type="button" className="btn btn--primary btn--lg" onClick={dealNewHand}>
-                  Deal Hand — ${betUnits * unitSize} (Space)
+                  Deal Hand — ${betUnits * unitSize}
+                  <span className="shortcut-only"> (Space)</span>
                 </button>
               </div>
             )}
@@ -1552,14 +1564,14 @@ export function BlackjackTableView({
                     className="btn btn--primary"
                     onClick={() => handleInsuranceChoice(true)}
                   >
-                    Take Insurance (Y)
+                    Take Insurance<span className="shortcut-only"> (Y)</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn--secondary"
                     onClick={() => handleInsuranceChoice(false)}
                   >
-                    Decline Insurance (N)
+                    Decline Insurance<span className="shortcut-only"> (N)</span>
                   </button>
                 </div>
               </div>
@@ -1572,14 +1584,14 @@ export function BlackjackTableView({
                   className="btn btn--hit"
                   onClick={() => handlePlayerAction('hit')}
                 >
-                  Hit (H)
+                  Hit<span className="shortcut-only"> (H)</span>
                 </button>
                 <button
                   type="button"
                   className="btn btn--stand"
                   onClick={() => handlePlayerAction('stand')}
                 >
-                  Stand (S)
+                  Stand<span className="shortcut-only"> (S)</span>
                 </button>
                 <button
                   type="button"
@@ -1587,7 +1599,7 @@ export function BlackjackTableView({
                   disabled={!canDouble}
                   onClick={() => handlePlayerAction('double')}
                 >
-                  Double (D)
+                  Double<span className="shortcut-only"> (D)</span>
                 </button>
                 <button
                   type="button"
@@ -1595,7 +1607,7 @@ export function BlackjackTableView({
                   disabled={!canSplit}
                   onClick={() => handlePlayerAction('split')}
                 >
-                  Split (P)
+                  Split<span className="shortcut-only"> (P)</span>
                 </button>
                 {rules.lateSurrender && (
                   <button
@@ -1604,7 +1616,7 @@ export function BlackjackTableView({
                     disabled={!canSurrender}
                     onClick={() => handlePlayerAction('surrender')}
                   >
-                    Surrender (R)
+                    Surrender<span className="shortcut-only"> (R)</span>
                   </button>
                 )}
               </div>
@@ -1633,7 +1645,7 @@ export function BlackjackTableView({
                   className="btn btn--primary btn--lg"
                   onClick={prepareNextBettingRound}
                 >
-                  Next Hand (Space)
+                  Next Hand<span className="shortcut-only"> (Space)</span>
                 </button>
               </div>
             )}
@@ -1710,15 +1722,18 @@ export function BlackjackTableView({
                     className="btn btn--secondary btn--sm"
                     onClick={() => setPeekActive(false)}
                   >
-                    <EyeOff size={14} /> Re-Hide Count (C)
+                    <EyeOff size={14} /> Re-Hide Count<span className="shortcut-only"> (C)</span>
                   </button>
                 )}
               </div>
             ) : (
               <div className="self-test-box">
                 <p className="muted tiny">
-                  Count is hidden. Keep the count mentally and press <kbd className="kbd-hint">T</kbd>{' '}
-                  to test yourself anytime:
+                  Count is hidden. Keep the count mentally and{' '}
+                  <span className="shortcut-only">
+                    press <kbd className="kbd-hint">T</kbd> to{' '}
+                  </span>
+                  test yourself anytime:
                 </p>
                 <form className="self-test-form" onSubmit={submitSelfCountTest}>
                   <label>
@@ -1752,7 +1767,7 @@ export function BlackjackTableView({
                       className="btn btn--ghost btn--sm"
                       onClick={() => setPeekActive(true)}
                     >
-                      <Eye size={14} /> Peek (C)
+                      <Eye size={14} /> Peek<span className="shortcut-only"> (C)</span>
                     </button>
                   </div>
                 </form>

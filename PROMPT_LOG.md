@@ -52,3 +52,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Expanded `BlackjackTableView.tsx` keyboard controls to cover bet tier selection (`1`–`5`), `±1u` adjustment (`-`/`+`/`←`/`→`), Insurance (`Y`/`N`/`Space`), play actions (`H`/`S`/`D`/`P`/`R`), learning toggles (`B`, `V`, `K`, `C`, `T` focusing self-test input), drawers (`G`, `M`, `O`), and `Shift+R` reshuffle.
   3. Added zero-mouse keyboard shortcuts across `SpeedDrillView.tsx`, `TrueCountDrillView.tsx`, `StrategyDrillView.tsx`, and `AcademyView.tsx`.
   4. Added `src/__tests__/KeyboardShortcuts.test.tsx`, bumped version to `0.4.0`, verified `npm run test` and `npm run build`, and pushed `main` and `gh-pages` to GitHub.
+
+### Turn 5: Hide Keyboard Shortcut Labels on Mobile (`v0.4.1`)
+- **Prompt**:
+  > Hide the keyboard shortcut labels on mobile since they aren't useful there
+- **Actions Taken**:
+  1. Added `@media (max-width: 768px), (hover: none) and (pointer: coarse)` rule in `src/styles.css` hiding `.shortcut-only` and `.kbd-hint`.
+  2. Wrapped visible shortcut labels across `App.tsx`, `BlackjackTableView.tsx`, `SpeedDrillView.tsx`, `TrueCountDrillView.tsx`, and `StrategyDrillView.tsx` in `.shortcut-only`.
+  3. Added mobile shortcut-label test coverage in `src/__tests__/KeyboardShortcuts.test.tsx`.
+  4. Bumped version to `0.4.1`, verified `npm run test` and `npm run build`, and pushed `main` and `gh-pages` to GitHub.

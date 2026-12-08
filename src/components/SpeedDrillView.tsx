@@ -355,11 +355,11 @@ export function SpeedDrillView({
                 className="btn btn--primary btn--sm"
                 onClick={() => nextReflexBatch(batchSize)}
               >
-                Next (Space)
+                Next<span className="shortcut-only"> (Space)</span>
               </button>
             </div>
           ) : (
-            <p className="muted center-note">
+            <p className="muted center-note shortcut-only">
               {batchSize === 1
                 ? 'Shortcuts: 1 (-1), 2 (0), 3 (+1) or ← / ↓ / → • B Batch • M Mode'
                 : 'Shortcuts: 1 (-2), 2 (-1), 3 (0), 4 (+1), 5 (+2) • B Batch • M Mode'}
@@ -432,7 +432,8 @@ export function SpeedDrillView({
                 the 2 mystery cards reveal to prove the deck balances to 0.
               </p>
               <button type="button" className="btn btn--primary" onClick={startCountdown}>
-                <Play size={16} /> Start Deck Countdown (Space)
+                <Play size={16} /> Start Deck Countdown
+                <span className="shortcut-only"> (Space)</span>
               </button>
             </div>
           )}
@@ -462,7 +463,8 @@ export function SpeedDrillView({
 
               {!autoPlay && (
                 <button type="button" className="btn btn--primary" onClick={advanceCountdown}>
-                  {cursor >= shoeCards.length ? 'Finish & Enter Count (Space)' : 'Deal Next (Space)'}
+                  {cursor >= shoeCards.length ? 'Finish & Enter Count' : 'Deal Next'}
+                  <span className="shortcut-only"> (Space)</span>
                 </button>
               )}
             </div>
@@ -527,7 +529,8 @@ export function SpeedDrillView({
               </div>
 
               <button type="button" className="btn btn--primary" onClick={startCountdown}>
-                <RotateCcw size={16} /> Run Another Countdown (Space)
+                <RotateCcw size={16} /> Run Another Countdown
+                <span className="shortcut-only"> (Space)</span>
               </button>
             </div>
           )}
