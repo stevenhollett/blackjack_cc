@@ -2,7 +2,16 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.1.0`
+**Version**: `0.2.0`
+
+## Live Demo / GitHub Pages
+
+The app is configured for GitHub Pages at:
+
+- **URL**: `https://stevenhollett.github.io/blackjack_cc/`
+- **One-time activation in GitHub**: Open **Settings → Pages** in `stevenhollett/blackjack_cc` and select either:
+  - **Source: `GitHub Actions`** (uses [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) on every push to `main`), or
+  - **Source: `Deploy from a branch` → `gh-pages` (`/ (root)`)** (pre-built static bundle pushed directly to `gh-pages`).
 
 ## Features
 

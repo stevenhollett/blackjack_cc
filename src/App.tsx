@@ -135,7 +135,7 @@ export function App() {
 
       <footer className="app-footer">
         <span>CountEdge • Hi-Lo Advantage Play Trainer</span>
-        <span className="version-badge mono">v0.1.0</span>
+        <span className="version-badge mono">v0.2.0</span>
       </footer>
     </div>
   );
