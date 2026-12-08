@@ -1,0 +1,16 @@
+# Dependencies & Build
+node_modules/
+dist/
+coverage/
+*.local
+*.tsbuildinfo
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# User Notes ($USER_NOTES)
+notes/
+.notes/

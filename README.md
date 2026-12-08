@@ -1,0 +1,54 @@
+# CountEdge — Blackjack Card Counting Trainer
+
+Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
+
+**Version**: `0.1.0`
+
+## Features
+
+1. **Academy & Reference**
+   - 5-module guided curriculum covering card removal effects, Hi-Lo card values (`+1 / 0 / -1`), interactive Pair Cancellation demo, interactive Running-to-True Count calculator with 1–12 unit bet spread table, and color-coded Basic Strategy + Illustrious 18 & Fab 4 charts.
+2. **Speed Counting & Deck Countdown**
+   - **Tag Reflex Drill**: Flash single cards or 2-card pairs with keyboard shortcuts (`ArrowLeft`, `ArrowDown`, `ArrowRight`, `Space`) and reaction-time tracking.
+   - **Full-Deck Countdown**: Auto-paced (`0.4s`–`2.2s`) or manual (`Space`) 1-deck / 2-deck countdown holding back 2 mystery cards face-down, then revealing them to prove the balanced deck sum (`0`) and tracking your best 1-deck time (pro goal: `<= 30s`).
+3. **True Count & Discard Tray Estimation**
+   - Visual acrylic discard tray in 6-deck and 8-deck shoes where you estimate remaining decks by sight, convert Running Count to True Count, and pick the optimal 1–12 unit wager.
+4. **Basic Strategy & Illustrious 18 Drill**
+   - Filterable flashcards (`All`, `Hard Totals`, `Soft Totals`, `Pairs`, `Illustrious 18 & Fab 4 Deviations`) with instant coaching explanations and keyboard shortcuts (`H`, `S`, `D`, `P`, `R`, `Y`, `N`).
+5. **Live Playable Blackjack Table Trainer**
+   - Configurable 1/2/6/8-deck shoe, S17/H17, Late Surrender, unit size (`$10` / `$25`), toggleable Illustrious 18 coaching, and 3 Count HUD modes (`Show HUD`, `Peek (C)`, and `Exam Mode` with spot-checks every 4 hands).
+   - Full multi-hand split support (up to 4 hands, split Aces), 3:2 natural Blackjack, Insurance, and real-time Bet Spread & Strategy coaching.
+   - Persistent `localStorage` stats tracking accuracy, streaks, best 1-deck speed, and bankroll.
+
+## Development & Verification
+
+```powershell
+# Install dependencies
+npm install
+
+# Run development server
+npm run dev
+
+# Run engine unit tests
+npm run test
+
+# Type-check and build production bundle
+npm run build
+```
+
+## Project Structure
+
+```text
+blackjack_cc/
+├── src/
+│   ├── engine/          # Pure TypeScript shoe, Hi-Lo counting, blackjack, and strategy engine
+│   │   └── __tests__/   # Vitest unit tests (18 tests across 4 suites)
+│   ├── components/      # React UI views and playing card / discard tray components
+│   ├── state/           # localStorage-backed trainer stats hook
+│   ├── App.tsx          # App shell, navigation, and version footer
+│   └── styles.css       # Casino-slate & emerald dark theme
+├── AGENTS.md            # Repository rules & guidelines
+├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
+├── VERSION              # Semantic version (0.1.0)
+└── package.json
+```
