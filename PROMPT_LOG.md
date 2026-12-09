@@ -106,3 +106,16 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   4. Updated `src/components/StrategyChartPanel.tsx` and `src/components/AcademyView.tsx` to display `D = Double (else Hit)` and `Ds = Double (else Stand)` in chart legends and clarify `Chart Play: D (Double, else Hit → HIT)` / `Ds (Double, else Stand → STAND)` in the highlight banner when doubling is unavailable.
   5. Added unit tests in `src/engine/__tests__/strategy.test.ts` and UI integration test in `src/__tests__/TableLearningFeatures.test.tsx`.
   6. Bumped semantic version to `0.4.5` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 10: Add Bug Reporting & Release Version Rules, Report Bug Link & Update Notification Banner (`v0.5.0`)
+- **Prompt**:
+  > Add to repo init rules for all agents to have an appropriate place to report bugs (in this case https://github.com/stevenhollett/blackjack_cc/issues) and generally to include bur reporting links within apps.
+  > Also add a rule for a generic place to look for the latest release/build number.
+  > Add a bug reporting link in this app.
+  > Add a dismissable notification on the UI if a new version of the project is available. Offer to "Refresh to update" with a link that refreshes the page.
+- **Actions Taken**:
+  1. Rebased `.agents-rules` onto upstream `v1.10.0` (`083ba1b`), added Step 5 (Bug Reporting Destination) to `$INIT_REPO`, added `$BUG_REPORTING` and `$RELEASE_VERSION` rules to `AGENTS.md` and `README.md`, bumped the `agents` rules template to `v1.11.0`, tagged `v1.11.0`, pushed to `stevenhollett/agents`, and synced root `AGENTS.md`.
+  2. Added `public/version.json` (`{ "version": "0.5.0" }`) and `src/version.ts` (`APP_VERSION`, `BUG_REPORT_URL`, `isNewerVersion`, `fetchLatestVersion`, `reloadApp`).
+  3. Updated `src/App.tsx` and `src/styles.css` to add an accessible **Report Bug** link in the footer (`https://github.com/stevenhollett/blackjack_cc/issues`) and a cache-busted `./version.json` check showing a dismissible **"Refresh to update"** notification banner when a newer release is deployed.
+  4. Added unit and UI integration tests in `src/__tests__/VersionAndBugReport.test.tsx`.
+  5. Bumped semantic version to `0.5.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.

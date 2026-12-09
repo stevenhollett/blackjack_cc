@@ -2,13 +2,15 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.4.5`
+**Version**: `0.5.0`
 
 ## Live Demo / GitHub Pages
 
 The app is deployed via GitHub Pages at:
 
 - **URL**: `https://stevenhollett.github.io/blackjack_cc/`
+- **Bug Reports**: `https://github.com/stevenhollett/blackjack_cc/issues`
+- **Latest Release Metadata**: `https://stevenhollett.github.io/blackjack_cc/version.json`
 - **Deployment Flow**: Pushes to `main` trigger [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which runs `npm ci`, `npm run test`, `npm run build`, and publishes `./dist` (with `.nojekyll`) to the `gh-pages` branch served by GitHub Pages.
 
 ## Features
@@ -62,15 +64,18 @@ npm run build
 
 ```text
 blackjack_cc/
+├── public/
+│   └── version.json     # Deployed release version manifest (0.5.0)
 ├── src/
 │   ├── engine/          # Pure TypeScript shoe, Hi-Lo counting, blackjack, and strategy engine
 │   │   └── __tests__/   # Vitest unit tests (18 tests across 4 suites)
 │   ├── components/      # React UI views and playing card / discard tray components
 │   ├── state/           # localStorage-backed trainer stats hook
-│   ├── App.tsx          # App shell, navigation, and version footer
+│   ├── App.tsx          # App shell, navigation, update banner, bug link, and version footer
+│   ├── version.ts       # Version manifest fetch, semver comparison, and bug tracker URL
 │   └── styles.css       # Casino-slate & emerald dark theme
 ├── AGENTS.md            # Repository rules & guidelines
 ├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
-├── VERSION              # Semantic version (0.4.5)
+├── VERSION              # Semantic version (0.5.0)
 └── package.json
 ```

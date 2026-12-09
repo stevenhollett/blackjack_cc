@@ -58,6 +58,21 @@
   3. **Submodule Setup**:
      - Add the `agents` repository (`git@github.com:stevenhollett/agents.git`) as a submodule for the new repository.
      - Commit the submodule addition if necessary.
+  4. **Private GitHub Remote Setup**:
+     - Create a new **private** repository on GitHub matching the repository name (e.g., via `gh repo create <repo_name> --private` or the GitHub REST API).
+     - Configure the new GitHub repository as the `origin` remote (`git@github.com:<owner>/<repo_name>.git`) and push the initialized branch (`git push -u origin <branch>`).
+  5. **Bug Reporting Destination**:
+     - Establish and document an appropriate destination for reporting bugs (defaulting to the remote repository's issue tracker when hosted on GitHub/GitLab, e.g., `https://github.com/<owner>/<repo_name>/issues`, or confirming the bug tracker URL with the user).
+
+## Bug Reporting Links in Applications (`$BUG_REPORTING`)
+- Every project must define and document a canonical destination for reporting bugs (e.g., `https://github.com/<owner>/<repo>/issues`).
+- User-facing applications (web, mobile, desktop, or CLI help output) must include an accessible **"Report Bug"** link or action pointing to the project's bug tracker (for web apps, open externally with `target="_blank" rel="noopener noreferrer"`).
+
+## Canonical Release & Build Version Location (`$RELEASE_VERSION`)
+- Projects must expose the latest release/build version in a predictable, generic location so agents, tooling, and running clients can check it reliably:
+  - **Repository Root**: Maintain a plain-text `VERSION` file at the repository root containing the current semantic version (kept in sync with project manifests under `$BUMP_VERSION`).
+  - **Deployed Web & Service Applications**: Publish an HTTP-accessible `version.json` at the application root (`./version.json`, e.g., `{ "version": "<MAJOR.MINOR.PATCH>" }`, optionally alongside build metadata) synced with `VERSION` on every release.
+- Deployed web UIs should check `./version.json` (bypassing browser cache) against their loaded build version and display a dismissible notification offering a **"Refresh to update"** link whenever a newer version is available.
 
 ## Mandatory Semantic Version Bumping (`$BUMP_VERSION`)
 - Every set of code changes, rule updates, or feature additions must increment the project version following Semantic Versioning (`MAJOR.MINOR.PATCH`):

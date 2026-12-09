@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Brain,
+  Bug,
   Keyboard,
   Layers,
+  RefreshCw,
   RotateCcw,
   Spade,
+  X,
   Zap,
 } from 'lucide-react';
 import { AcademyView } from './components/AcademyView';
@@ -15,6 +18,15 @@ import { SpeedDrillView } from './components/SpeedDrillView';
 import { StrategyDrillView } from './components/StrategyDrillView';
 import { TrueCountDrillView } from './components/TrueCountDrillView';
 import { useTrainerStats } from './state/useTrainerStats';
+import {
+  APP_VERSION,
+  BUG_REPORT_URL,
+  fetchLatestVersion,
+  isNewerVersion,
+  reloadApp,
+} from './version';
+
+const VERSION_CHECK_THROTTLE_MS = 30_000;
 
 type NavTab = 'academy' | 'speed' | 'truecount' | 'strategy' | 'table';
 
@@ -37,6 +49,10 @@ export function isEditableElement(target: EventTarget | null): boolean {
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('academy');
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [availableVersion, setAvailableVersion] = useState<string | null>(null);
+  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
+  const lastVersionCheckRef = useRef<number>(0);
+  const didMountTabRef = useRef<boolean>(false);
   const {
     stats,
     toggleLessonComplete,
@@ -113,6 +129,55 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [shortcutsOpen]);
 
+  const checkForUpdate = useCallback(async (signal?: AbortSignal, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastVersionCheckRef.current < VERSION_CHECK_THROTTLE_MS) {
+      return;
+    }
+    lastVersionCheckRef.current = now;
+
+    const latest = await fetchLatestVersion(signal);
+    if (!signal?.aborted && latest && isNewerVersion(latest, APP_VERSION)) {
+      setAvailableVersion(latest);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void checkForUpdate(controller.signal, true);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkForUpdate(controller.signal, true);
+      }
+    };
+    const onFocus = () => {
+      void checkForUpdate(controller.signal, false);
+    };
+    const onOnline = () => {
+      void checkForUpdate(controller.signal, true);
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
+
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [checkForUpdate]);
+
+  useEffect(() => {
+    if (!didMountTabRef.current) {
+      didMountTabRef.current = true;
+      return;
+    }
+    void checkForUpdate(undefined, false);
+  }, [activeTab, checkForUpdate]);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -167,6 +232,35 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {availableVersion && availableVersion !== dismissedVersion && (
+        <div className="update-banner" role="status" aria-live="polite">
+          <div className="update-banner__content">
+            <RefreshCw size={16} className="update-banner__icon" />
+            <span>
+              New version <strong className="mono">v{availableVersion}</strong> is available.{' '}
+              <a
+                href="#refresh-to-update"
+                className="update-banner__link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  reloadApp();
+                }}
+              >
+                Refresh to update
+              </a>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm update-banner__dismiss"
+            aria-label="Dismiss update notification"
+            onClick={() => setDismissedVersion(availableVersion)}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       <main className="app-main">
         {activeTab === 'academy' && (
@@ -239,7 +333,18 @@ export function App() {
           CountEdge • Hi-Lo Advantage Play Trainer
           <span className="shortcut-only"> • Press ? for Shortcuts</span>
         </span>
-        <span className="version-badge mono">v0.4.5</span>
+        <div className="footer-meta">
+          <a
+            href={BUG_REPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-bug-link"
+          >
+            <Bug size={14} />
+            <span>Report Bug</span>
+          </a>
+          <span className="version-badge mono">v{APP_VERSION}</span>
+        </div>
       </footer>
     </div>
   );
