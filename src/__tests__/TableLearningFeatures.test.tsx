@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import * as shoeModule from '../engine/shoe';
 import { Card } from '../engine/types';
+import { formatMoney } from '../state/useTrainerStats';
 
 function makeOrderedShoe(): Card[] {
   // Deal order: p1, d1, p2, d2, then plenty of filler cards
@@ -85,5 +86,56 @@ describe('Blackjack Table Learning Features', () => {
     const modeBtn = screen.getByRole('button', { name: /Basic Strategy Mode: ON/i });
     fireEvent.click(modeBtn);
     expect(screen.getByRole('button', { name: /Basic Strategy Mode: OFF/i })).toBeInTheDocument();
+  });
+
+  it('formats fractional money values to two decimal places across Round Net and Bankroll', () => {
+    expect(formatMoney(0)).toBe('0');
+    expect(formatMoney(25)).toBe('25');
+    expect(formatMoney(1000)).toBe('1,000');
+    expect(formatMoney(37.5)).toBe('37.50');
+    expect(formatMoney(12.5)).toBe('12.50');
+    expect(formatMoney(1037.5)).toBe('1,037.50');
+    expect(formatMoney(987.5)).toBe('987.50');
+    expect(formatMoney(12.25)).toBe('12.25');
+
+    // Surrender Hard 16 vs 9 at $25/unit -> -0.5u (-$12.50), Bankroll $987.50
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Blackjack Table/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Deal Hand/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Surrender \(R\)/i }));
+
+    expect(screen.getByText(/-0\.5u \(-\$12\.50\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\$987\.50/)).toBeInTheDocument();
+    expect(screen.queryByText(/-\$12\.5\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$987\.5$/)).not.toBeInTheDocument();
+
+    // Natural 3:2 Blackjack at $25/unit from fresh $1,000 -> +1.5u (+$37.50), Bankroll $1,037.50
+    cleanup();
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+
+    const makeBlackjackShoe = (): Card[] => {
+      const riggedTop: Card[] = [
+        { id: 'bj-p1', rank: 'A', suit: 'spades' },
+        { id: 'bj-d1', rank: '9', suit: 'clubs' },
+        { id: 'bj-p2', rank: 'K', suit: 'hearts' },
+        { id: 'bj-d2', rank: '8', suit: 'diamonds' },
+      ];
+      const base = shoeModule.createDeck(0);
+      const shoe: Card[] = [...riggedTop];
+      for (let i = 0; i < 6; i++) {
+        shoe.push(...base.map((c, idx) => ({ ...c, id: `bj-pad-${i}-${idx}` })));
+      }
+      return shoe;
+    };
+
+    vi.spyOn(shoeModule, 'createShoe').mockImplementation(() => makeBlackjackShoe());
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Blackjack Table/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Deal Hand/i }));
+
+    expect(screen.getByText(/\+1\.5u \(\+\$37\.50\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\$1,037\.50/)).toBeInTheDocument();
+    expect(screen.queryByText(/\+\$37\.5\)/)).not.toBeInTheDocument();
   });
 });

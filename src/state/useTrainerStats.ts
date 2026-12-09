@@ -107,6 +107,16 @@ export function formatAccuracy(stat: AccuracyStat): string {
   return `${Math.round((stat.correct / stat.total) * 100)}%`;
 }
 
+export function formatMoney(amount: number): string {
+  const cents = Math.round(amount * 100);
+  const normalized = Object.is(cents, -0) ? 0 : cents / 100;
+  const hasCents = cents % 100 !== 0;
+  return normalized.toLocaleString('en-US', {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+}
+
 export function useTrainerStats() {
   const [stats, setStats] = useState<TrainerStats>(loadStats);
 

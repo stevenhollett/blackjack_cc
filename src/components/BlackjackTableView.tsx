@@ -46,6 +46,7 @@ import { Card, DEFAULT_TABLE_RULES, PlayerAction, TableRules } from '../engine/t
 import {
   AccuracyStat,
   formatAccuracy,
+  formatMoney,
   MistakeRecord,
   TrainerPreferences,
 } from '../state/useTrainerStats';
@@ -1039,7 +1040,7 @@ export function BlackjackTableView({
           <div className="mini-kpi">
             <span className="mini-kpi__label">Bankroll</span>
             <span className="mini-kpi__val mono text-gold">
-              <Wallet size={14} className="inline-icon" /> ${bankroll.toLocaleString()}
+              <Wallet size={14} className="inline-icon" /> ${formatMoney(bankroll)}
             </span>
           </div>
           <div className="mini-kpi">
@@ -1342,7 +1343,7 @@ export function BlackjackTableView({
                         {ev.isBlackjack ? ' BJ' : ev.isBust ? ' BUST' : ''}
                       </span>
                       <span className="wager-pill mono">
-                        {hand.betUnits}u (${hand.betUnits * unitSize})
+                        {hand.betUnits}u (${formatMoney(hand.betUnits * unitSize)})
                       </span>
                     </div>
 
@@ -1549,7 +1550,7 @@ export function BlackjackTableView({
                   </div>
                 </div>
                 <button type="button" className="btn btn--primary btn--lg" onClick={dealNewHand}>
-                  Deal Hand — ${betUnits * unitSize}
+                  Deal Hand — ${formatMoney(betUnits * unitSize)}
                   <span className="shortcut-only"> (Space)</span>
                 </button>
               </div>
@@ -1637,7 +1638,7 @@ export function BlackjackTableView({
                   >
                     {(roundNetUnits ?? 0) > 0 ? `+${roundNetUnits}` : roundNetUnits}u (
                     {(roundNetUnits ?? 0) >= 0 ? '+' : '-'}$
-                    {Math.abs((roundNetUnits ?? 0) * unitSize)})
+                    {formatMoney(Math.abs((roundNetUnits ?? 0) * unitSize))})
                   </strong>
                 </div>
                 <button
@@ -1706,7 +1707,7 @@ export function BlackjackTableView({
                 <div className="hud-metric-row">
                   <span>Recommended Bet</span>
                   <strong className="mono text-gold">
-                    {recommendedBet.units}u (${recommendedBet.units * unitSize})
+                    {recommendedBet.units}u (${formatMoney(recommendedBet.units * unitSize)})
                   </strong>
                 </div>
                 <div className="hud-metric-row muted tiny">

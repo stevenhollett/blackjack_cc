@@ -81,3 +81,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   1. Upgraded `actions/checkout` and `actions/setup-node` from `@v4` to `@v7` (`node24` runtime) and updated `node-version` to `'24'` in `.github/workflows/deploy.yml`.
   2. Bumped semantic version to `0.4.3` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`.
   3. Verified `npm run test` and `npm run build` locally, pushed `main`, and verified the GitHub Actions `build-and-deploy` job completed with 0 warnings.
+
+### Turn 8: Format Fractional Money Values to Two Decimal Places (`v0.4.4`)
+- **Prompt**:
+  > show money values to two decimal places wherever it may only be showing to one.
+- **Actions Taken**:
+  1. Added `formatMoney` helper in `src/state/useTrainerStats.ts` so fractional dollar amounts always display two decimal places while keeping whole dollars clean.
+  2. Applied `formatMoney` across all dynamic dollar displays in `src/components/BlackjackTableView.tsx` (Bankroll, Round Net, hand wager pill, Deal Hand button, and HUD Recommended Bet).
+  3. Added unit and UI test coverage in `src/__tests__/TableLearningFeatures.test.tsx` verifying two-decimal rendering for Surrender (`-$12.50` / `$987.50`) and 3:2 Blackjack (`+$37.50` / `$1,037.50`).
+  4. Bumped semantic version to `0.4.4` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`, and verified `npm run test` and `npm run build`.
