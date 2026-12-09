@@ -70,3 +70,14 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Updated `.github/workflows/deploy.yml` to test, build, and force-push `./dist` (with `.nojekyll`) directly to the `gh-pages` branch on pushes to `main`.
   3. Bumped semantic version to `0.4.2` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`.
   4. Verified `npm run test` and `npm run build`, pushed `main`, and verified the live GitHub Actions workflow run succeeded.
+
+### Turn 7: Upgrade GitHub Actions Workflow to Node.js 24 (`v0.4.3`)
+- **Prompt**:
+  > Annotations
+  > 1 warning
+  > build-and-deploy
+  > Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+- **Actions Taken**:
+  1. Upgraded `actions/checkout` and `actions/setup-node` from `@v4` to `@v7` (`node24` runtime) and updated `node-version` to `'24'` in `.github/workflows/deploy.yml`.
+  2. Bumped semantic version to `0.4.3` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`.
+  3. Verified `npm run test` and `npm run build` locally, pushed `main`, and verified the GitHub Actions `build-and-deploy` job completed with 0 warnings.

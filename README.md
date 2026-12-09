@@ -2,7 +2,7 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.4.2`
+**Version**: `0.4.3`
 
 ## Live Demo / GitHub Pages
 
@@ -71,6 +71,6 @@ blackjack_cc/
 │   └── styles.css       # Casino-slate & emerald dark theme
 ├── AGENTS.md            # Repository rules & guidelines
 ├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
-├── VERSION              # Semantic version (0.4.2)
+├── VERSION              # Semantic version (0.4.3)
 └── package.json
 ```
