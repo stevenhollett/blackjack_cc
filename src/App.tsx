@@ -36,8 +36,29 @@ import {
 
 const VERSION_CHECK_THROTTLE_MS = 30_000;
 const ACTIVE_PLAY_CHECK_INTERVAL_MS = 60_000;
+export const ACTIVE_TAB_STORAGE_KEY = 'blackjack_cc_active_tab_v1';
 
 type NavTab = 'academy' | 'speed' | 'truecount' | 'strategy' | 'table';
+
+function isValidNavTab(value: unknown): value is NavTab {
+  return (
+    value === 'academy' ||
+    value === 'speed' ||
+    value === 'truecount' ||
+    value === 'strategy' ||
+    value === 'table'
+  );
+}
+
+function loadInitialNavTab(): NavTab {
+  if (typeof window === 'undefined') return 'academy';
+  try {
+    const saved = window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
+    return isValidNavTab(saved) ? saved : 'academy';
+  } catch {
+    return 'academy';
+  }
+}
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof BookOpen }> = [
   { id: 'academy', label: 'Academy', icon: BookOpen },
@@ -56,7 +77,7 @@ export function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('academy');
+  const [activeTab, setActiveTab] = useState<NavTab>(loadInitialNavTab);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [bugModalOpen, setBugModalOpen] = useState<boolean>(false);
   const [bugCapturing, setBugCapturing] = useState<boolean>(false);
@@ -271,6 +292,14 @@ export function App() {
       window.removeEventListener('keydown', onActiveInteraction);
     };
   }, [checkForUpdate]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTab);
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (!didMountTabRef.current) {

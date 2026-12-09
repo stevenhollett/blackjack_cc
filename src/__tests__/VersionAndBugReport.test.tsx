@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import versionManifest from '../../public/version.json';
-import { App } from '../App';
+import { ACTIVE_TAB_STORAGE_KEY, App } from '../App';
 import * as bugReportModule from '../bugReport';
 import * as versionModule from '../version';
 import { APP_VERSION, BUG_REPORT_URL, isNewerVersion } from '../version';
@@ -20,15 +20,15 @@ describe('Version check & Report Bug link', () => {
   it('keeps public/version.json in sync with APP_VERSION and compares semver strictly', () => {
     expect(versionManifest.version).toBe(APP_VERSION);
     expect(VERSION_HISTORY[0].version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('0.8.0');
+    expect(APP_VERSION).toBe('0.9.0');
 
-    expect(isNewerVersion('0.8.1', '0.8.0')).toBe(true);
+    expect(isNewerVersion('0.9.1', '0.9.0')).toBe(true);
     expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
-    expect(isNewerVersion('v1.0.0', '0.8.0')).toBe(true);
+    expect(isNewerVersion('v1.0.0', '0.9.0')).toBe(true);
 
-    expect(isNewerVersion('0.8.0', '0.8.0')).toBe(false);
-    expect(isNewerVersion('0.7.9', '0.8.0')).toBe(false);
-    expect(isNewerVersion('invalid', '0.8.0')).toBe(false);
+    expect(isNewerVersion('0.9.0', '0.9.0')).toBe(false);
+    expect(isNewerVersion('0.8.9', '0.9.0')).toBe(false);
+    expect(isNewerVersion('invalid', '0.9.0')).toBe(false);
   });
 
   it('renders an external Report Bug link in the footer pointing to GitHub issues', () => {
@@ -79,7 +79,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:mock-screenshot',
-      filename: 'countedge-bug-v0.8.0.png',
+      filename: 'countedge-bug-v0.9.0.png',
       source: 'captured',
     };
     const captureSpy = vi
@@ -125,7 +125,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:fallback-screenshot',
-      filename: 'countedge-bug-v0.8.0.png',
+      filename: 'countedge-bug-v0.9.0.png',
       source: 'captured',
     };
     vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(fakeAttachment);
@@ -260,5 +260,33 @@ describe('Version check & Report Bug link', () => {
 
     await screen.findByRole('link', { name: /Refresh to update/i });
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('persists the active training section across page refreshes and falls back safely on invalid values', () => {
+    render(<App />);
+
+    // Navigate to Speed Drill and simulate a browser refresh (unmount without clearing localStorage)
+    fireEvent.click(screen.getByRole('button', { name: /Speed Drill/i }));
+    expect(screen.getByText(/Speed Counting & Deck Countdown/i)).toBeInTheDocument();
+    expect(window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)).toBe('speed');
+
+    cleanup();
+    render(<App />);
+    expect(screen.getByText(/Speed Counting & Deck Countdown/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Speed Drill/i })).toHaveClass('is-active');
+
+    // Switch via Alt+5 to Blackjack Table and simulate another refresh
+    fireEvent.keyDown(window, { key: '5', code: 'Digit5', altKey: true });
+    expect(screen.getByText(/Live Count HUD/i)).toBeInTheDocument();
+
+    cleanup();
+    render(<App />);
+    expect(screen.getByText(/Live Count HUD/i)).toBeInTheDocument();
+
+    // Corrupt/unknown storage key falls back safely to Academy
+    cleanup();
+    window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, 'unknown-tab');
+    render(<App />);
+    expect(screen.getByText(/Hi-Lo Counting Academy & Reference/i)).toBeInTheDocument();
   });
 });

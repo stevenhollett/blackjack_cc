@@ -9,6 +9,14 @@ export const GITHUB_COMMITS_URL = 'https://github.com/stevenhollett/blackjack_cc
 
 export const VERSION_HISTORY: readonly VersionReleaseEntry[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-09',
+    title: 'Remember Active Section Across Refreshes',
+    highlights: [
+      'Saved the active training section (Academy, Speed Drill, True Count, Strategy & I18, or Blackjack Table) so refreshing returns directly to where you left off.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-09',
     title: 'Active-Play Update Checks & Manual Update Check',

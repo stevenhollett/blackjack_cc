@@ -149,3 +149,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   3. Updated `src/App.tsx` to trigger 60-second throttled update checks during active single-tab play (`pointerdown`, `keydown`, and `stats.tableHandsPlayed`) without polling timers, and wired `onCheckForUpdates` (`force: true`) to `VersionHistoryModal`.
   4. Updated and expanded `src/__tests__/VersionAndBugReport.test.tsx` to cover manual update checks and 60-second active-play checks.
   5. Bumped semantic version to `0.8.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 14: Persist Active Training Section Across Page Refreshes (`v0.9.0`)
+- **Prompt**:
+  > When refreshing, return to the same section (i.e. Academy, Speed Drill, etc.)
+- **Actions Taken**:
+  1. Persisted `activeTab` in `localStorage` (`blackjack_cc_active_tab_v1`) and restored/validated it on startup in `src/App.tsx`.
+  2. Prepended the `v0.9.0` release entry to `src/versionHistory.ts`.
+  3. Added unit/UI tests in `src/__tests__/VersionAndBugReport.test.tsx` verifying section persistence across remounts (`Speed Drill`, `Blackjack Table` via `Alt+5`) and safe fallback to `Academy`.
+  4. Bumped semantic version to `0.9.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
