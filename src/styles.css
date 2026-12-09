@@ -2239,3 +2239,32 @@ body {
   font-size: 0.84rem;
   color: var(--text-secondary);
 }
+
+.version-check-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid;
+  font-size: 0.86rem;
+}
+
+.version-check-status--ok {
+  background: var(--emerald-dim);
+  border-color: rgba(46, 229, 157, 0.4);
+  color: var(--emerald);
+}
+
+.version-check-status--update {
+  background: var(--gold-dim);
+  border-color: rgba(245, 196, 81, 0.45);
+  color: var(--text-primary);
+}
+
+.version-check-status--err {
+  background: var(--rose-dim);
+  border-color: rgba(255, 107, 122, 0.45);
+  color: var(--rose);
+}

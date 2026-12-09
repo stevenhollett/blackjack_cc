@@ -31,9 +31,11 @@ import {
   fetchLatestVersion,
   isNewerVersion,
   reloadApp,
+  UpdateCheckStatus,
 } from './version';
 
 const VERSION_CHECK_THROTTLE_MS = 30_000;
+const ACTIVE_PLAY_CHECK_INTERVAL_MS = 60_000;
 
 type NavTab = 'academy' | 'speed' | 'truecount' | 'strategy' | 'table';
 
@@ -65,6 +67,7 @@ export function App() {
   const appShellRef = useRef<HTMLDivElement>(null);
   const lastVersionCheckRef = useRef<number>(0);
   const didMountTabRef = useRef<boolean>(false);
+  const didMountHandsRef = useRef<boolean>(false);
   const {
     stats,
     toggleLessonComplete,
@@ -198,44 +201,74 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [bugModalOpen, closeBugModal, shortcutsOpen, versionHistoryOpen]);
 
-  const checkForUpdate = useCallback(async (signal?: AbortSignal, force = false) => {
-    const now = Date.now();
-    if (!force && now - lastVersionCheckRef.current < VERSION_CHECK_THROTTLE_MS) {
-      return;
-    }
-    lastVersionCheckRef.current = now;
+  const checkForUpdate = useCallback(
+    async (options?: {
+      signal?: AbortSignal;
+      force?: boolean;
+      minIntervalMs?: number;
+    }): Promise<UpdateCheckStatus> => {
+      const force = options?.force ?? false;
+      const minInterval = options?.minIntervalMs ?? VERSION_CHECK_THROTTLE_MS;
+      const now = Date.now();
+      if (!force && now - lastVersionCheckRef.current < minInterval) {
+        return { state: 'throttled' };
+      }
+      lastVersionCheckRef.current = now;
 
-    const latest = await fetchLatestVersion(signal);
-    if (!signal?.aborted && latest && isNewerVersion(latest, APP_VERSION)) {
-      setAvailableVersion(latest);
-    }
-  }, []);
+      const latest = await fetchLatestVersion(options?.signal);
+      if (options?.signal?.aborted) {
+        return { state: 'throttled' };
+      }
+      if (!latest) {
+        return { state: 'error' };
+      }
+      if (isNewerVersion(latest, APP_VERSION)) {
+        setAvailableVersion(latest);
+        if (force) {
+          setDismissedVersion(null);
+        }
+        return { state: 'update-available', version: latest };
+      }
+      return { state: 'up-to-date', version: latest };
+    },
+    []
+  );
 
   useEffect(() => {
     const controller = new AbortController();
-    void checkForUpdate(controller.signal, true);
+    void checkForUpdate({ signal: controller.signal, force: true });
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void checkForUpdate(controller.signal, true);
+        void checkForUpdate({ signal: controller.signal, force: true });
       }
     };
     const onFocus = () => {
-      void checkForUpdate(controller.signal, false);
+      void checkForUpdate({ signal: controller.signal });
     };
     const onOnline = () => {
-      void checkForUpdate(controller.signal, true);
+      void checkForUpdate({ signal: controller.signal, force: true });
+    };
+    const onActiveInteraction = () => {
+      void checkForUpdate({
+        signal: controller.signal,
+        minIntervalMs: ACTIVE_PLAY_CHECK_INTERVAL_MS,
+      });
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
+    window.addEventListener('pointerdown', onActiveInteraction, { passive: true });
+    window.addEventListener('keydown', onActiveInteraction, { passive: true });
 
     return () => {
       controller.abort();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('pointerdown', onActiveInteraction);
+      window.removeEventListener('keydown', onActiveInteraction);
     };
   }, [checkForUpdate]);
 
@@ -244,8 +277,16 @@ export function App() {
       didMountTabRef.current = true;
       return;
     }
-    void checkForUpdate(undefined, false);
+    void checkForUpdate();
   }, [activeTab, checkForUpdate]);
+
+  useEffect(() => {
+    if (!didMountHandsRef.current) {
+      didMountHandsRef.current = true;
+      return;
+    }
+    void checkForUpdate({ minIntervalMs: ACTIVE_PLAY_CHECK_INTERVAL_MS });
+  }, [stats.tableHandsPlayed, checkForUpdate]);
 
   const activeTabLabel = NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'CountEdge';
 
@@ -413,7 +454,10 @@ export function App() {
       )}
 
       {versionHistoryOpen && (
-        <VersionHistoryModal onClose={() => setVersionHistoryOpen(false)} />
+        <VersionHistoryModal
+          onCheckForUpdates={() => checkForUpdate({ force: true })}
+          onClose={() => setVersionHistoryOpen(false)}
+        />
       )}
 
       <footer className="app-footer">

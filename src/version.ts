@@ -8,6 +8,12 @@ export interface VersionManifest {
   version: string;
 }
 
+export type UpdateCheckStatus =
+  | { state: 'up-to-date'; version: string }
+  | { state: 'update-available'; version: string }
+  | { state: 'error' }
+  | { state: 'throttled' };
+
 function parseSemver(raw: string): [number, number, number] | null {
   const cleaned = raw.trim().replace(/^[vV]/, '').split(/[-+]/)[0];
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(cleaned);

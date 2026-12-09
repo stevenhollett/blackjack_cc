@@ -9,6 +9,15 @@ export const GITHUB_COMMITS_URL = 'https://github.com/stevenhollett/blackjack_cc
 
 export const VERSION_HISTORY: readonly VersionReleaseEntry[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-09',
+    title: 'Active-Play Update Checks & Manual Update Check',
+    highlights: [
+      'Added automatic 60-second throttled update checks while actively playing hands or drills on a single tab.',
+      'Added a manual "Check for Updates" button inside the Version History modal with instant status feedback.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-09',
     title: 'Interactive Version History',

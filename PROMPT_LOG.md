@@ -139,3 +139,13 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   3. Updated `src/App.tsx` to make the footer version badge a clickable button opening `VersionHistoryModal` and closing on `Escape`.
   4. Updated `src/__tests__/VersionAndBugReport.test.tsx` to assert `VERSION_HISTORY[0].version === APP_VERSION` and test opening/closing the Version History modal from the footer badge.
   5. Bumped semantic version to `0.7.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 13: Add 60s Active-Play Update Checks & Manual Check for Updates Button (`v0.8.0`)
+- **Prompt**:
+  > 1, then tell me about the ways I could measure usage
+- **Actions Taken**:
+  1. Added `UpdateCheckStatus` in `src/version.ts` and prepended the `v0.8.0` release entry in `src/versionHistory.ts`.
+  2. Updated `src/components/VersionHistoryModal.tsx` and `src/styles.css` with a **Check for Updates** button and inline status banner (`up-to-date`, `update-available` with **Refresh to update**, or `error`).
+  3. Updated `src/App.tsx` to trigger 60-second throttled update checks during active single-tab play (`pointerdown`, `keydown`, and `stats.tableHandsPlayed`) without polling timers, and wired `onCheckForUpdates` (`force: true`) to `VersionHistoryModal`.
+  4. Updated and expanded `src/__tests__/VersionAndBugReport.test.tsx` to cover manual update checks and 60-second active-play checks.
+  5. Bumped semantic version to `0.8.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.

@@ -20,15 +20,15 @@ describe('Version check & Report Bug link', () => {
   it('keeps public/version.json in sync with APP_VERSION and compares semver strictly', () => {
     expect(versionManifest.version).toBe(APP_VERSION);
     expect(VERSION_HISTORY[0].version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('0.7.0');
+    expect(APP_VERSION).toBe('0.8.0');
 
-    expect(isNewerVersion('0.7.1', '0.7.0')).toBe(true);
+    expect(isNewerVersion('0.8.1', '0.8.0')).toBe(true);
     expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
-    expect(isNewerVersion('v1.0.0', '0.7.0')).toBe(true);
+    expect(isNewerVersion('v1.0.0', '0.8.0')).toBe(true);
 
-    expect(isNewerVersion('0.7.0', '0.7.0')).toBe(false);
-    expect(isNewerVersion('0.6.9', '0.7.0')).toBe(false);
-    expect(isNewerVersion('invalid', '0.7.0')).toBe(false);
+    expect(isNewerVersion('0.8.0', '0.8.0')).toBe(false);
+    expect(isNewerVersion('0.7.9', '0.8.0')).toBe(false);
+    expect(isNewerVersion('invalid', '0.8.0')).toBe(false);
   });
 
   it('renders an external Report Bug link in the footer pointing to GitHub issues', () => {
@@ -79,7 +79,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:mock-screenshot',
-      filename: 'countedge-bug-v0.7.0.png',
+      filename: 'countedge-bug-v0.8.0.png',
       source: 'captured',
     };
     const captureSpy = vi
@@ -125,7 +125,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:fallback-screenshot',
-      filename: 'countedge-bug-v0.7.0.png',
+      filename: 'countedge-bug-v0.8.0.png',
       source: 'captured',
     };
     vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(fakeAttachment);
@@ -194,11 +194,71 @@ describe('Version check & Report Bug link', () => {
     const dialog = screen.getByRole('dialog', { name: /Version History/i });
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveTextContent('Current');
-    expect(dialog).toHaveTextContent('Interactive Version History');
-    expect(dialog).toHaveTextContent('v0.6.0');
+    expect(dialog).toHaveTextContent('Active-Play Update Checks & Manual Update Check');
+    expect(dialog).toHaveTextContent('v0.7.0');
     expect(dialog).toHaveTextContent('v0.1.0');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Version History/i })).not.toBeInTheDocument();
+  });
+
+  it('supports manual Check for Updates inside the Version History modal', async () => {
+    let remoteVersion = APP_VERSION;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ version: remoteVersion }),
+    }) as Response);
+
+    render(<App />);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(`Version v${APP_VERSION} — View version history`, 'i'),
+      })
+    );
+
+    const checkBtn = screen.getByRole('button', { name: /Check for Updates/i });
+    fireEvent.click(checkBtn);
+    await screen.findByText(/You're up to date/i);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    // Immediate second manual check bypasses throttle (force: true) and detects newer release
+    remoteVersion = '9.9.9';
+    fireEvent.click(screen.getByRole('button', { name: /Check for Updates/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: /Version History/i })).toHaveTextContent(
+        /New version v9\.9\.9 is available!/i
+      );
+    });
+    expect(screen.getAllByRole('link', { name: /Refresh to update/i }).length).toBeGreaterThanOrEqual(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('checks for updates during continuous single-tab play every 60 seconds', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+
+    let remoteVersion = APP_VERSION;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ version: remoteVersion }),
+    }) as Response);
+
+    render(<App />);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+
+    // Interaction at +30s is within the 60s active-play interval -> no re-fetch
+    now += 30_000;
+    fireEvent.pointerDown(window);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Interaction after 60s (+61s total) triggers an active-play check and reveals banner
+    now += 31_000;
+    remoteVersion = '9.9.9';
+    fireEvent.pointerDown(window);
+
+    await screen.findByRole('link', { name: /Refresh to update/i });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });
