@@ -90,7 +90,7 @@ export function VersionHistoryModal({
                 className="update-banner__link"
                 onClick={(e) => {
                   e.preventDefault();
-                  reloadApp();
+                  reloadApp(checkStatus.version);
                 }}
               >
                 Refresh to update

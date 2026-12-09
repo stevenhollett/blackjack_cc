@@ -158,3 +158,12 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Prepended the `v0.9.0` release entry to `src/versionHistory.ts`.
   3. Added unit/UI tests in `src/__tests__/VersionAndBugReport.test.tsx` verifying section persistence across remounts (`Speed Drill`, `Blackjack Table` via `Alt+5`) and safe fallback to `Academy`.
   4. Bumped semantic version to `0.9.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 15: Preserve Active Section & Bust HTML Cache Across Version Updates (`v0.9.1`)
+- **Prompt**:
+  > It didn't work when I clicked Refresh to update. Can it work across versions?
+- **Actions Taken**:
+  1. Updated `reloadApp` and added `buildUpdateReloadUrl` in `src/version.ts` to navigate with `?_v=<targetVersion>&_tab=<section>` (busting GitHub Pages HTML cache and passing the active section explicitly across versions).
+  2. Updated `src/App.tsx` and `src/components/VersionHistoryModal.tsx` to pass the version/section to `reloadApp`, restore `_tab` on startup before `localStorage` fallback, and strip `_v`/`_tab` from the address bar via `window.history.replaceState`.
+  3. Prepended the `v0.9.1` release entry to `src/versionHistory.ts` and expanded `src/__tests__/VersionAndBugReport.test.tsx`.
+  4. Bumped semantic version to `0.9.1` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.

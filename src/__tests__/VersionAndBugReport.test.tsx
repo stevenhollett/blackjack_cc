@@ -4,31 +4,33 @@ import versionManifest from '../../public/version.json';
 import { ACTIVE_TAB_STORAGE_KEY, App } from '../App';
 import * as bugReportModule from '../bugReport';
 import * as versionModule from '../version';
-import { APP_VERSION, BUG_REPORT_URL, isNewerVersion } from '../version';
+import { APP_VERSION, BUG_REPORT_URL, buildUpdateReloadUrl, isNewerVersion } from '../version';
 import { VERSION_HISTORY } from '../versionHistory';
 
 describe('Version check & Report Bug link', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
   });
 
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   it('keeps public/version.json in sync with APP_VERSION and compares semver strictly', () => {
     expect(versionManifest.version).toBe(APP_VERSION);
     expect(VERSION_HISTORY[0].version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('0.9.0');
+    expect(APP_VERSION).toBe('0.9.1');
 
-    expect(isNewerVersion('0.9.1', '0.9.0')).toBe(true);
-    expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
-    expect(isNewerVersion('v1.0.0', '0.9.0')).toBe(true);
+    expect(isNewerVersion('0.9.2', '0.9.1')).toBe(true);
+    expect(isNewerVersion('0.10.0', '0.9.1')).toBe(true);
+    expect(isNewerVersion('v1.0.0', '0.9.1')).toBe(true);
 
-    expect(isNewerVersion('0.9.0', '0.9.0')).toBe(false);
-    expect(isNewerVersion('0.8.9', '0.9.0')).toBe(false);
-    expect(isNewerVersion('invalid', '0.9.0')).toBe(false);
+    expect(isNewerVersion('0.9.1', '0.9.1')).toBe(false);
+    expect(isNewerVersion('0.9.0', '0.9.1')).toBe(false);
+    expect(isNewerVersion('invalid', '0.9.1')).toBe(false);
   });
 
   it('renders an external Report Bug link in the footer pointing to GitHub issues', () => {
@@ -64,12 +66,13 @@ describe('Version check & Report Bug link', () => {
     const reloadSpy = vi.spyOn(versionModule, 'reloadApp').mockImplementation(() => {});
 
     render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Speed Drill/i }));
 
     const refreshLink = await screen.findByRole('link', { name: /Refresh to update/i });
     expect(screen.getByRole('status')).toHaveTextContent(/New version v9\.9\.9 is available/i);
 
     fireEvent.click(refreshLink);
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(reloadSpy).toHaveBeenCalledWith('9.9.9', 'speed');
 
     fireEvent.click(screen.getByRole('button', { name: /Dismiss update notification/i }));
     expect(screen.queryByRole('link', { name: /Refresh to update/i })).not.toBeInTheDocument();
@@ -79,7 +82,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:mock-screenshot',
-      filename: 'countedge-bug-v0.9.0.png',
+      filename: 'countedge-bug-v0.9.1.png',
       source: 'captured',
     };
     const captureSpy = vi
@@ -125,7 +128,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:fallback-screenshot',
-      filename: 'countedge-bug-v0.9.0.png',
+      filename: 'countedge-bug-v0.9.1.png',
       source: 'captured',
     };
     vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(fakeAttachment);
@@ -288,5 +291,20 @@ describe('Version check & Report Bug link', () => {
     window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, 'unknown-tab');
     render(<App />);
     expect(screen.getByText(/Hi-Lo Counting Academy & Reference/i)).toBeInTheDocument();
+  });
+
+  it('builds cache-busted cross-version reload URLs and restores/cleans _tab query parameters', () => {
+    expect(buildUpdateReloadUrl('https://stevenhollett.github.io/blackjack_cc/', '0.9.2', 'table')).toBe(
+      'https://stevenhollett.github.io/blackjack_cc/?_v=0.9.2&_tab=table'
+    );
+
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/?_v=0.9.1&_tab=truecount');
+
+    render(<App />);
+
+    expect(screen.getByText(/True Count & Discard Tray/i)).toBeInTheDocument();
+    expect(window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)).toBe('truecount');
+    expect(window.location.search).toBe('');
   });
 });

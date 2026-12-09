@@ -3,6 +3,7 @@ import { version as pkgVersion } from '../package.json';
 export const APP_VERSION: string = pkgVersion;
 
 export const BUG_REPORT_URL = 'https://github.com/stevenhollett/blackjack_cc/issues';
+export const ACTIVE_TAB_STORAGE_KEY = 'blackjack_cc_active_tab_v1';
 
 export interface VersionManifest {
   version: string;
@@ -61,19 +62,40 @@ export async function fetchLatestVersion(signal?: AbortSignal): Promise<string |
   }
 }
 
-/**
- * Revalidates the entry document cache and reloads the page to pick up a new release.
- */
-export function reloadApp(): void {
-  if (typeof window === 'undefined') return;
-  if (typeof globalThis.fetch === 'function') {
-    globalThis
-      .fetch(window.location.pathname, { cache: 'reload' })
-      .catch(() => {})
-      .finally(() => {
-        window.location.reload();
-      });
-    return;
+export function buildUpdateReloadUrl(
+  currentHref: string,
+  targetVersion?: string,
+  section?: string
+): string {
+  const url = new URL(currentHref);
+  url.hash = '';
+  url.searchParams.set(
+    '_v',
+    targetVersion && targetVersion.trim() ? targetVersion.trim() : String(Date.now())
+  );
+  if (section && section.trim()) {
+    url.searchParams.set('_tab', section.trim());
   }
-  window.location.reload();
+  return url.toString();
+}
+
+/**
+ * Navigates with a cache-busting query string and preserves the active section across versions.
+ */
+export function reloadApp(targetVersion?: string, section?: string): void {
+  if (typeof window === 'undefined') return;
+  let resolvedSection = section;
+  if (!resolvedSection) {
+    try {
+      resolvedSection = window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY) ?? undefined;
+    } catch {
+      // Ignore storage read errors
+    }
+  }
+  try {
+    const nextUrl = buildUpdateReloadUrl(window.location.href, targetVersion, resolvedSection);
+    window.location.replace(nextUrl);
+  } catch {
+    window.location.reload();
+  }
 }

@@ -9,6 +9,14 @@ export const GITHUB_COMMITS_URL = 'https://github.com/stevenhollett/blackjack_cc
 
 export const VERSION_HISTORY: readonly VersionReleaseEntry[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-09',
+    title: 'Cross-Version Update Reload & Section Handoff',
+    highlights: [
+      'Hardened "Refresh to update" to bust cached HTML and pass the active section across version upgrades before cleaning the URL.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-09',
     title: 'Remember Active Section Across Refreshes',

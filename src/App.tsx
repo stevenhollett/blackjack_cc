@@ -26,6 +26,7 @@ import {
 } from './bugReport';
 import { useTrainerStats } from './state/useTrainerStats';
 import {
+  ACTIVE_TAB_STORAGE_KEY,
   APP_VERSION,
   BUG_REPORT_URL,
   fetchLatestVersion,
@@ -34,9 +35,10 @@ import {
   UpdateCheckStatus,
 } from './version';
 
+export { ACTIVE_TAB_STORAGE_KEY };
+
 const VERSION_CHECK_THROTTLE_MS = 30_000;
 const ACTIVE_PLAY_CHECK_INTERVAL_MS = 60_000;
-export const ACTIVE_TAB_STORAGE_KEY = 'blackjack_cc_active_tab_v1';
 
 type NavTab = 'academy' | 'speed' | 'truecount' | 'strategy' | 'table';
 
@@ -52,6 +54,15 @@ function isValidNavTab(value: unknown): value is NavTab {
 
 function loadInitialNavTab(): NavTab {
   if (typeof window === 'undefined') return 'academy';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get('_tab');
+    if (isValidNavTab(fromQuery)) {
+      return fromQuery;
+    }
+  } catch {
+    // Ignore URL parse errors
+  }
   try {
     const saved = window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
     return isValidNavTab(saved) ? saved : 'academy';
@@ -294,6 +305,21 @@ export function App() {
   }, [checkForUpdate]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('_v') || url.searchParams.has('_tab')) {
+        url.searchParams.delete('_v');
+        url.searchParams.delete('_tab');
+        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(null, '', cleanUrl);
+      }
+    } catch {
+      // Ignore history errors
+    }
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTab);
     } catch {
@@ -385,7 +411,7 @@ export function App() {
                 className="update-banner__link"
                 onClick={(e) => {
                   e.preventDefault();
-                  reloadApp();
+                  reloadApp(availableVersion, activeTab);
                 }}
               >
                 Refresh to update
