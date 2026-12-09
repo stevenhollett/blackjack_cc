@@ -2,14 +2,14 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.5.0`
+**Version**: `0.6.0`
 
 ## Live Demo / GitHub Pages
 
 The app is deployed via GitHub Pages at:
 
 - **URL**: `https://stevenhollett.github.io/blackjack_cc/`
-- **Bug Reports**: `https://github.com/stevenhollett/blackjack_cc/issues`
+- **Bug Reports**: `https://github.com/stevenhollett/blackjack_cc/issues` (in-app **Report Bug** modal offers auto-captured or uploaded screenshot attachment)
 - **Latest Release Metadata**: `https://stevenhollett.github.io/blackjack_cc/version.json`
 - **Deployment Flow**: Pushes to `main` trigger [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which runs `npm ci`, `npm run test`, `npm run build`, and publishes `./dist` (with `.nojekyll`) to the `gh-pages` branch served by GitHub Pages.
 
@@ -65,17 +65,18 @@ npm run build
 ```text
 blackjack_cc/
 ├── public/
-│   └── version.json     # Deployed release version manifest (0.5.0)
+│   └── version.json     # Deployed release version manifest (0.6.0)
 ├── src/
 │   ├── engine/          # Pure TypeScript shoe, Hi-Lo counting, blackjack, and strategy engine
 │   │   └── __tests__/   # Vitest unit tests (18 tests across 4 suites)
-│   ├── components/      # React UI views and playing card / discard tray components
+│   ├── components/      # React UI views, bug report modal, and card/discard components
 │   ├── state/           # localStorage-backed trainer stats hook
 │   ├── App.tsx          # App shell, navigation, update banner, bug link, and version footer
+│   ├── bugReport.ts     # Screen capture, clipboard/download fallback, and GitHub issue URL builder
 │   ├── version.ts       # Version manifest fetch, semver comparison, and bug tracker URL
 │   └── styles.css       # Casino-slate & emerald dark theme
 ├── AGENTS.md            # Repository rules & guidelines
 ├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
-├── VERSION              # Semantic version (0.5.0)
+├── VERSION              # Semantic version (0.6.0)
 └── package.json
 ```

@@ -13,10 +13,16 @@ import {
 } from 'lucide-react';
 import { AcademyView } from './components/AcademyView';
 import { BlackjackTableView } from './components/BlackjackTableView';
+import { BugReportModal } from './components/BugReportModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { SpeedDrillView } from './components/SpeedDrillView';
 import { StrategyDrillView } from './components/StrategyDrillView';
 import { TrueCountDrillView } from './components/TrueCountDrillView';
+import {
+  BugScreenshotAttachment,
+  captureElementScreenshot,
+  revokeScreenshotAttachment,
+} from './bugReport';
 import { useTrainerStats } from './state/useTrainerStats';
 import {
   APP_VERSION,
@@ -49,8 +55,12 @@ export function isEditableElement(target: EventTarget | null): boolean {
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('academy');
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [bugModalOpen, setBugModalOpen] = useState<boolean>(false);
+  const [bugCapturing, setBugCapturing] = useState<boolean>(false);
+  const [bugScreenshot, setBugScreenshot] = useState<BugScreenshotAttachment | null>(null);
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
+  const appShellRef = useRef<HTMLDivElement>(null);
   const lastVersionCheckRef = useRef<number>(0);
   const didMountTabRef = useRef<boolean>(false);
   const {
@@ -72,6 +82,52 @@ export function App() {
     resetStats,
   } = useTrainerStats();
 
+  const closeBugModal = useCallback(() => {
+    setBugModalOpen(false);
+    setBugScreenshot((prev) => {
+      revokeScreenshotAttachment(prev);
+      return null;
+    });
+  }, []);
+
+  const handleOpenBugModal = useCallback(async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    e.preventDefault();
+    setBugCapturing(true);
+    const snap = await captureElementScreenshot(appShellRef.current);
+    setBugScreenshot((prev) => {
+      revokeScreenshotAttachment(prev);
+      return snap;
+    });
+    setBugCapturing(false);
+    setBugModalOpen(true);
+  }, []);
+
+  const handleRetakeBugScreenshot = useCallback(async () => {
+    setBugScreenshot((prev) => {
+      revokeScreenshotAttachment(prev);
+      return null;
+    });
+    setBugModalOpen(false);
+    setBugCapturing(true);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    const snap = await captureElementScreenshot(appShellRef.current);
+    setBugScreenshot(snap);
+    setBugCapturing(false);
+    setBugModalOpen(true);
+  }, []);
+
+  const handleReplaceBugScreenshot = useCallback((next: BugScreenshotAttachment | null) => {
+    setBugScreenshot((prev) => {
+      revokeScreenshotAttachment(prev);
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey) return;
@@ -81,6 +137,11 @@ export function App() {
           (e.target as HTMLElement).blur();
           return;
         }
+        if (bugModalOpen) {
+          e.preventDefault();
+          closeBugModal();
+          return;
+        }
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
@@ -88,6 +149,7 @@ export function App() {
         return;
       }
 
+      if (bugModalOpen) return;
       if (isEditableElement(e.target)) return;
 
       if (e.key === '?') {
@@ -127,7 +189,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shortcutsOpen]);
+  }, [bugModalOpen, closeBugModal, shortcutsOpen]);
 
   const checkForUpdate = useCallback(async (signal?: AbortSignal, force = false) => {
     const now = Date.now();
@@ -178,8 +240,10 @@ export function App() {
     void checkForUpdate(undefined, false);
   }, [activeTab, checkForUpdate]);
 
+  const activeTabLabel = NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'CountEdge';
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={appShellRef}>
       <header className="app-header">
         <div className="brand">
           <div className="brand__badge">
@@ -328,6 +392,19 @@ export function App() {
 
       {shortcutsOpen && <KeyboardShortcutsModal onClose={() => setShortcutsOpen(false)} />}
 
+      {bugModalOpen && (
+        <BugReportModal
+          activeTabLabel={activeTabLabel}
+          screenshot={bugScreenshot}
+          isCapturing={bugCapturing}
+          onRetakeScreenshot={() => {
+            void handleRetakeBugScreenshot();
+          }}
+          onReplaceScreenshot={handleReplaceBugScreenshot}
+          onClose={closeBugModal}
+        />
+      )}
+
       <footer className="app-footer">
         <span>
           CountEdge • Hi-Lo Advantage Play Trainer
@@ -339,9 +416,12 @@ export function App() {
             target="_blank"
             rel="noopener noreferrer"
             className="footer-bug-link"
+            onClick={(e) => {
+              void handleOpenBugModal(e);
+            }}
           >
             <Bug size={14} />
-            <span>Report Bug</span>
+            <span>{bugCapturing && !bugModalOpen ? 'Capturing...' : 'Report Bug'}</span>
           </a>
           <span className="version-badge mono">v{APP_VERSION}</span>
         </div>

@@ -119,3 +119,13 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   3. Updated `src/App.tsx` and `src/styles.css` to add an accessible **Report Bug** link in the footer (`https://github.com/stevenhollett/blackjack_cc/issues`) and a cache-busted `./version.json` check showing a dismissible **"Refresh to update"** notification banner when a newer release is deployed.
   4. Added unit and UI integration tests in `src/__tests__/VersionAndBugReport.test.tsx`.
   5. Bumped semantic version to `0.5.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 11: Add Screenshot Attachment Option to Bug Reporting (`v0.6.0`)
+- **Prompt**:
+  > Make the bug report offer to attach a screen shot, if possible.
+- **Actions Taken**:
+  1. Created `src/bugReport.ts` with zero-dependency DOM-to-PNG capture (`captureElementScreenshot` via same-origin CSS + SVG `foreignObject` → `<canvas>`), file upload wrapping (`fileToScreenshotAttachment`), clipboard image copy (`copyScreenshotToClipboard`), PNG download fallback (`downloadScreenshot`), and pre-filled GitHub issue URL generation (`buildGitHubBugIssueUrl`).
+  2. Created `src/components/BugReportModal.tsx` and added modal/preview styling in `src/styles.css` offering screenshot preview, **Attach a screenshot** toggle, **Retake Screen**, **Choose Image...**, **Copy Image**, **Download PNG**, and one-click **Copy Screenshot & Open GitHub Issue** (with automatic PNG download fallback if clipboard image write is unsupported).
+  3. Wired pre-modal screen capture and `BugReportModal` into `src/App.tsx` (preserving standard `href` + `target="_blank"` semantics on the footer **Report Bug** link and adding `Escape` close + blob URL cleanup).
+  4. Expanded `src/__tests__/VersionAndBugReport.test.tsx` to cover auto-captured screenshot preview, clipboard + GitHub issue URL submission, PNG download fallback, file upload attachment, and unchecking screenshot attachment.
+  5. Bumped semantic version to `0.6.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.

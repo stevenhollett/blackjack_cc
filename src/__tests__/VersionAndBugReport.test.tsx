@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import versionManifest from '../../public/version.json';
 import { App } from '../App';
+import * as bugReportModule from '../bugReport';
 import * as versionModule from '../version';
 import { APP_VERSION, BUG_REPORT_URL, isNewerVersion } from '../version';
 
@@ -17,15 +18,15 @@ describe('Version check & Report Bug link', () => {
 
   it('keeps public/version.json in sync with APP_VERSION and compares semver strictly', () => {
     expect(versionManifest.version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('0.5.0');
+    expect(APP_VERSION).toBe('0.6.0');
 
-    expect(isNewerVersion('0.5.1', '0.5.0')).toBe(true);
+    expect(isNewerVersion('0.6.1', '0.6.0')).toBe(true);
     expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
-    expect(isNewerVersion('v1.0.0', '0.5.0')).toBe(true);
+    expect(isNewerVersion('v1.0.0', '0.6.0')).toBe(true);
 
-    expect(isNewerVersion('0.5.0', '0.5.0')).toBe(false);
-    expect(isNewerVersion('0.4.9', '0.5.0')).toBe(false);
-    expect(isNewerVersion('invalid', '0.5.0')).toBe(false);
+    expect(isNewerVersion('0.6.0', '0.6.0')).toBe(false);
+    expect(isNewerVersion('0.5.9', '0.6.0')).toBe(false);
+    expect(isNewerVersion('invalid', '0.6.0')).toBe(false);
   });
 
   it('renders an external Report Bug link in the footer pointing to GitHub issues', () => {
@@ -70,5 +71,113 @@ describe('Version check & Report Bug link', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Dismiss update notification/i }));
     expect(screen.queryByRole('link', { name: /Refresh to update/i })).not.toBeInTheDocument();
+  });
+
+  it('captures a screenshot before opening Report a Bug modal and copies it when opening GitHub Issue', async () => {
+    const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
+      blob: new Blob(['png-bytes'], { type: 'image/png' }),
+      previewUrl: 'blob:mock-screenshot',
+      filename: 'countedge-bug-v0.6.0.png',
+      source: 'captured',
+    };
+    const captureSpy = vi
+      .spyOn(bugReportModule, 'captureElementScreenshot')
+      .mockResolvedValue(fakeAttachment);
+    const copySpy = vi
+      .spyOn(bugReportModule, 'copyScreenshotToClipboard')
+      .mockResolvedValue(true);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: /Report Bug/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: /Report a Bug/i });
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+    expect(dialog).toBeInTheDocument();
+
+    const attachCheckbox = screen.getByRole('checkbox', { name: /Attach a screenshot/i });
+    expect(attachCheckbox).toBeChecked();
+    expect(screen.getByAltText(/Bug screenshot preview/i)).toHaveAttribute(
+      'src',
+      'blob:mock-screenshot'
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/Short summary/i), {
+      target: { value: 'Soft 17 display glitch' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Copy Screenshot & Open GitHub Issue/i }));
+
+    expect(copySpy).toHaveBeenCalledWith(fakeAttachment.blob);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const openedUrl = new URL(openSpy.mock.calls[0][0] as string);
+    expect(`${openedUrl.origin}${openedUrl.pathname}`).toBe(`${BUG_REPORT_URL}/new`);
+    expect(openedUrl.searchParams.get('title')).toBe('Soft 17 display glitch');
+    expect(openedUrl.searchParams.get('body')).toContain('## Screenshot');
+    expect(openedUrl.searchParams.get('body')).toContain(`v${APP_VERSION}`);
+
+    await screen.findByText(/Screenshot copied to clipboard/i);
+  });
+
+  it('downloads the screenshot automatically when clipboard image copy is unsupported', async () => {
+    const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
+      blob: new Blob(['png-bytes'], { type: 'image/png' }),
+      previewUrl: 'blob:fallback-screenshot',
+      filename: 'countedge-bug-v0.6.0.png',
+      source: 'captured',
+    };
+    vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(fakeAttachment);
+    vi.spyOn(bugReportModule, 'copyScreenshotToClipboard').mockResolvedValue(false);
+    const downloadSpy = vi
+      .spyOn(bugReportModule, 'downloadScreenshot')
+      .mockImplementation(() => {});
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: /Report Bug/i }));
+    await screen.findByRole('dialog', { name: /Report a Bug/i });
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy Screenshot & Open GitHub Issue/i }));
+
+    await waitFor(() => {
+      expect(downloadSpy).toHaveBeenCalledWith(fakeAttachment);
+    });
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Screenshot downloaded/i)).toBeInTheDocument();
+  });
+
+  it('allows uploading an image file when auto-capture returns null and toggling attachment off', async () => {
+    vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(null);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: /Report Bug/i }));
+    await screen.findByRole('dialog', { name: /Report a Bug/i });
+
+    const attachCheckbox = screen.getByRole('checkbox', { name: /Attach a screenshot/i });
+    expect(attachCheckbox).not.toBeChecked();
+    expect(
+      screen.getByRole('button', { name: /Open Pre-filled GitHub Issue/i })
+    ).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText(/Choose screenshot image file/i) as HTMLInputElement;
+    const uploadedFile = new File(['img-data'], 'phone-shot.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [uploadedFile] } });
+
+    expect(attachCheckbox).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: /Copy Screenshot & Open GitHub Issue/i })
+    ).toBeInTheDocument();
+
+    // Unchecking switches back to non-screenshot submission without ## Screenshot
+    fireEvent.click(attachCheckbox);
+    expect(attachCheckbox).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Pre-filled GitHub Issue/i }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const openedUrl = new URL(openSpy.mock.calls[0][0] as string);
+    expect(openedUrl.searchParams.get('body')).not.toContain('## Screenshot');
   });
 });
