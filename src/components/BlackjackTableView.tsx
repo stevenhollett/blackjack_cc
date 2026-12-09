@@ -232,10 +232,10 @@ export function BlackjackTableView({
   const liveChartHighlight = useMemo(() => {
     if (chartHighlightOverride) return chartHighlightOverride;
     if (phase === 'playing' && activeHand && dealerCards[0]) {
-      return getChartHighlightTarget(activeHand.cards, dealerCards[0], canSplit);
+      return getChartHighlightTarget(activeHand.cards, dealerCards[0], canSplit, canDouble);
     }
     return null;
-  }, [activeHand, canSplit, chartHighlightOverride, dealerCards, phase]);
+  }, [activeHand, canDouble, canSplit, chartHighlightOverride, dealerCards, phase]);
 
   const resetShoe = useCallback(
     (newRules: TableRules = rules, notice?: string) => {
@@ -643,7 +643,12 @@ export function BlackjackTableView({
       });
 
       if (!isOptimal) {
-        const highlight = getChartHighlightTarget(activeHand.cards, dealerCards[0], canSplit);
+        const highlight = getChartHighlightTarget(
+          activeHand.cards,
+          dealerCards[0],
+          canSplit,
+          canDouble
+        );
         const dealerLabel = dealerCards[0].rank;
         const handLabel = `${highlight?.handLabel ?? 'Hand'} vs ${dealerLabel}`;
 

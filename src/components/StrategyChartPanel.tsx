@@ -27,6 +27,16 @@ function chartCellClass(code: ChartCode): string {
   return 'cell-surrender';
 }
 
+function formatHighlightedChartPlay(code: ChartCode, canDouble?: boolean): string {
+  if (code === 'D') {
+    return canDouble === false ? 'D (Double, else Hit → HIT)' : 'D (Double, else Hit)';
+  }
+  if (code === 'Ds') {
+    return canDouble === false ? 'Ds (Double, else Stand → STAND)' : 'Ds (Double, else Stand)';
+  }
+  return code;
+}
+
 export function StrategyChartPanel({
   rules,
   spreadProfile = 'standard-1-12',
@@ -117,7 +127,7 @@ export function StrategyChartPanel({
               </strong>
               {highlightedCode && (
                 <span className={`legend-chip ${chartCellClass(highlightedCode)}`}>
-                  Chart Play: {highlightedCode}
+                  Chart Play: {formatHighlightedChartPlay(highlightedCode, highlight.canDouble)}
                 </span>
               )}
             </div>
@@ -151,7 +161,8 @@ export function StrategyChartPanel({
             <div className="chart-legend">
               <span className="legend-chip cell-hit">H = Hit</span>
               <span className="legend-chip cell-stand">S = Stand</span>
-              <span className="legend-chip cell-double">D/Ds = Double</span>
+              <span className="legend-chip cell-double">D = Double (else Hit)</span>
+              <span className="legend-chip cell-double">Ds = Double (else Stand)</span>
               <span className="legend-chip cell-split">P/Ph = Split</span>
               <span className="legend-chip cell-surrender">Rh/Rs/Rp = Surrender</span>
             </div>

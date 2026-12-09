@@ -271,4 +271,46 @@ describe('strategy', () => {
       handLabel: 'Soft 18',
     });
   });
+
+  it('explains 3+ card Soft D/Ds fallbacks and marks chart highlights with canDouble=false', () => {
+    const soft17ThreeCard = getOptimalDecision({
+      playerCards: [c('3', 'diamonds'), c('A', 'diamonds'), c('3', 'spades')],
+      dealerUpcard: c('4', 'spades'),
+      trueCount: 0,
+      runningCount: 0,
+      rules: DEFAULT_TABLE_RULES,
+      canDouble: false,
+      canSplit: false,
+      canSurrender: false,
+      useDeviations: false,
+    });
+    expect(soft17ThreeCard.action).toBe('hit');
+    expect(soft17ThreeCard.reason).toContain('Chart play is D (Double, else Hit)');
+    expect(soft17ThreeCard.reason).toContain('3-card hand');
+
+    const soft18ThreeCard = getOptimalDecision({
+      playerCards: [c('3', 'diamonds'), c('A', 'diamonds'), c('4', 'spades')],
+      dealerUpcard: c('4', 'spades'),
+      trueCount: 0,
+      runningCount: 0,
+      rules: DEFAULT_TABLE_RULES,
+      canDouble: false,
+      canSplit: false,
+      canSurrender: false,
+      useDeviations: false,
+    });
+    expect(soft18ThreeCard.action).toBe('stand');
+    expect(soft18ThreeCard.reason).toContain('Chart play is Ds (Double, else Stand)');
+    expect(soft18ThreeCard.reason).toContain('3-card hand');
+
+    expect(
+      getChartHighlightTarget([c('3', 'diamonds'), c('A', 'diamonds'), c('3', 'spades')], c('4'), false)
+    ).toEqual({
+      section: 'soft',
+      rowKey: 17,
+      dealerCol: 4,
+      handLabel: 'Soft 17',
+      canDouble: false,
+    });
+  });
 });

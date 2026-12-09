@@ -182,6 +182,7 @@ function getDealerCol(dealerUpcard: Card): DealerCol {
 
 function getBasicStrategyAction(params: StrategyDecisionParams): {
   action: PlayerAction;
+  chartCode: ChartCode;
   handCategory: 'pair' | 'soft' | 'hard';
   keyLabel: string;
 } {
@@ -206,6 +207,7 @@ function getBasicStrategyAction(params: StrategyDecisionParams): {
     // for 4,4 or 6,6 when DAS=false and Ph -> hit, that matches Basic Strategy.
     return {
       action: resolved,
+      chartCode: code,
       handCategory: 'pair',
       keyLabel: `Pair of ${pairVal === 11 ? 'Aces' : `${pairVal}s`}`,
     };
@@ -225,6 +227,7 @@ function getBasicStrategyAction(params: StrategyDecisionParams): {
         params.canSurrender,
         params.rules.doubleAfterSplit
       ),
+      chartCode: code,
       handCategory: 'soft',
       keyLabel: `Soft ${evalHand.total}`,
     };
@@ -245,6 +248,7 @@ function getBasicStrategyAction(params: StrategyDecisionParams): {
       params.canSurrender,
       params.rules.doubleAfterSplit
     ),
+    chartCode: code,
     handCategory: 'hard',
     keyLabel: `Hard ${clampedTotal}`,
   };
@@ -256,7 +260,9 @@ function getBasicStrategyReason(
   dealerLabel: string,
   action: PlayerAction,
   total: number,
-  dealerCol: DealerCol
+  dealerCol: DealerCol,
+  chartCode: ChartCode,
+  cardCount: number
 ): string {
   const base = `Basic Strategy: ${keyLabel} vs ${dealerLabel} → ${action.toUpperCase()}.`;
   if (action === 'surrender') {
@@ -280,8 +286,27 @@ function getBasicStrategyReason(
     if (action === 'double') {
       return `${base} Soft hands cannot bust on one card, making doubles vs dealer ${dealerLabel} strongly +EV.`;
     }
+    const noDoubleWhy =
+      cardCount > 2
+        ? `doubling isn't allowed on a ${cardCount}-card hand`
+        : 'doubling after split is disabled';
+    if (chartCode === 'D' && action === 'hit') {
+      if (total === 17) {
+        return `${base} Chart play is D (Double, else Hit): since ${noDoubleWhy}, fall back to HIT — never stand on Soft 17 because you cannot bust on one card and 17 never beats a standing dealer hand.`;
+      }
+      return `${base} Chart play is D (Double, else Hit): since ${noDoubleWhy}, fall back to HIT — Soft ${total} cannot bust on one card and improves easily.`;
+    }
+    if (chartCode === 'Ds' && action === 'stand') {
+      return `${base} Chart play is Ds (Double, else Stand): since ${noDoubleWhy}, fall back to STAND — Soft ${total} is already strong enough to lock in when you can't double.`;
+    }
     if (total === 18 && dealerCol >= 9) {
       return `${base} Soft 18 is an underdog vs dealer ${dealerLabel}; hitting improves your EV without bust risk.`;
+    }
+    if (action === 'hit') {
+      if (total === 17) {
+        return `${base} Never stand on Soft 17 — you have 0% bust risk on one card, and 17 can never beat a standing dealer hand.`;
+      }
+      return `${base} Soft ${total} cannot bust on one card; always hit to improve a weak total when doubling isn't optimal.`;
     }
   }
   if (action === 'double') {
@@ -304,6 +329,7 @@ export interface ChartHighlightTarget {
   rowKey: number;
   dealerCol?: DealerCol;
   handLabel: string;
+  canDouble?: boolean;
 }
 
 export function getEffectiveCharts(rules: TableRules): {
@@ -359,16 +385,18 @@ export function getEffectiveCharts(rules: TableRules): {
 export function getChartHighlightTarget(
   playerCards: readonly Card[],
   dealerUpcard?: Card,
-  canSplit = true
+  canSplit = true,
+  canDouble = playerCards.length === 2
 ): ChartHighlightTarget | null {
   if (playerCards.length === 0) return null;
   const evalHand = evaluateHand(playerCards);
   const dealerCol = dealerUpcard ? getDealerCol(dealerUpcard) : undefined;
+  const doubleFlag = canDouble ? {} : { canDouble: false };
 
   if (canSplit && evalHand.isPair) {
     const pairVal = cardNumericValue(playerCards[0].rank);
     const label = pairVal === 11 ? 'Pair of Aces' : `Pair of ${pairVal}s`;
-    return { section: 'pair', rowKey: pairVal, dealerCol, handLabel: label };
+    return { section: 'pair', rowKey: pairVal, dealerCol, handLabel: label, ...doubleFlag };
   }
 
   if (evalHand.isSoft && evalHand.total >= 13 && evalHand.total <= 20) {
@@ -377,6 +405,7 @@ export function getChartHighlightTarget(
       rowKey: evalHand.total,
       dealerCol,
       handLabel: `Soft ${evalHand.total}`,
+      ...doubleFlag,
     };
   }
 
@@ -386,6 +415,7 @@ export function getChartHighlightTarget(
     rowKey: clampedTotal,
     dealerCol,
     handLabel: `Hard ${clampedTotal}`,
+    ...doubleFlag,
   };
 }
 
@@ -409,7 +439,9 @@ export function getOptimalDecision(params: StrategyDecisionParams): StrategyDeci
         dealerLabel,
         basic.action,
         evalHand.total,
-        dealerCol
+        dealerCol,
+        basic.chartCode,
+        params.playerCards.length
       ),
     };
   }
@@ -658,7 +690,9 @@ export function getOptimalDecision(params: StrategyDecisionParams): StrategyDeci
       dealerLabel,
       basic.action,
       evalHand.total,
-      dealerCol
+      dealerCol,
+      basic.chartCode,
+      params.playerCards.length
     ),
   };
 }

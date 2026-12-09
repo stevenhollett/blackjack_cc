@@ -90,3 +90,19 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   2. Applied `formatMoney` across all dynamic dollar displays in `src/components/BlackjackTableView.tsx` (Bankroll, Round Net, hand wager pill, Deal Hand button, and HUD Recommended Bet).
   3. Added unit and UI test coverage in `src/__tests__/TableLearningFeatures.test.tsx` verifying two-decimal rendering for Surrender (`-$12.50` / `$987.50`) and 3:2 Blackjack (`+$37.50` / `$1,037.50`).
   4. Bumped semantic version to `0.4.4` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`, and verified `npm run test` and `npm run build`.
+
+---
+
+## Session 2026-12-09
+
+### Turn 9: Clarify 3+ Card Soft Double Fallbacks & Chart Legend (`v0.4.5`)
+- **Prompt**:
+  > Is this a bug? *(Screenshot showing 3-card Soft 17 `3♦, A♦, 3♠` vs Dealer `4♠` with Basic Strategy Tip recommending `HIT` after user played `STAND`)*
+  > 1 *(Confirmed Option 1 to clarify the coach tip and chart legend for 3+ card `D` / `Ds` soft hands.)*
+- **Actions Taken**:
+  1. Explained that `HIT` on 3-card Soft 17 vs `4` is standard multi-deck Basic Strategy (2-card `D` falls back to `HIT` when doubling is unavailable on 3+ cards, and Soft 17 is never stood on).
+  2. Updated `src/engine/strategy.ts` so `getBasicStrategyReason` explains `D` (`Double, else Hit`), `Ds` (`Double, else Stand`), and standard soft hits, and added optional `canDouble` metadata to `ChartHighlightTarget` / `getChartHighlightTarget`.
+  3. Updated `src/components/BlackjackTableView.tsx` to pass `canDouble` when building active-hand chart highlight targets.
+  4. Updated `src/components/StrategyChartPanel.tsx` and `src/components/AcademyView.tsx` to display `D = Double (else Hit)` and `Ds = Double (else Stand)` in chart legends and clarify `Chart Play: D (Double, else Hit → HIT)` / `Ds (Double, else Stand → STAND)` in the highlight banner when doubling is unavailable.
+  5. Added unit tests in `src/engine/__tests__/strategy.test.ts` and UI integration test in `src/__tests__/TableLearningFeatures.test.tsx`.
+  6. Bumped semantic version to `0.4.5` across `VERSION`, `package.json`, `package-lock.json`, `README.md`, and `src/App.tsx`, verified `npm run test` and `npm run build`, and pushed to `origin`.

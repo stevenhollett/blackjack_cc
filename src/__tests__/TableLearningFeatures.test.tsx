@@ -138,4 +138,54 @@ describe('Blackjack Table Learning Features', () => {
     expect(screen.getByText(/\$1,037\.50/)).toBeInTheDocument();
     expect(screen.queryByText(/\+\$37\.5\)/)).not.toBeInTheDocument();
   });
+
+  it('explains 3-card Soft 17 vs 4 (D fallback to HIT) in tip and View on Chart banner/legend', () => {
+    cleanup();
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+
+    const makeSoft17Shoe = (): Card[] => {
+      const riggedTop: Card[] = [
+        { id: 's17-p1', rank: '3', suit: 'diamonds' },
+        { id: 's17-d1', rank: '4', suit: 'spades' },
+        { id: 's17-p2', rank: 'A', suit: 'diamonds' },
+        { id: 's17-d2', rank: '2', suit: 'hearts' },
+        { id: 's17-p3', rank: '3', suit: 'spades' },
+        { id: 's17-d3', rank: '8', suit: 'hearts' },
+        { id: 's17-d4', rank: 'K', suit: 'spades' },
+      ];
+      const base = shoeModule.createDeck(0);
+      const shoe: Card[] = [...riggedTop];
+      for (let i = 0; i < 6; i++) {
+        shoe.push(...base.map((c, idx) => ({ ...c, id: `s17-pad-${i}-${idx}` })));
+      }
+      return shoe;
+    };
+
+    vi.spyOn(shoeModule, 'createShoe').mockImplementation(() => makeSoft17Shoe());
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Blackjack Table/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Deal Hand/i }));
+
+    // Soft 14 (3♦, A♦) vs 4 -> Hit draws 3♠ for 3-card Soft 17
+    fireEvent.click(screen.getByRole('button', { name: /Hit \(H\)/i }));
+    expect(screen.getByText('Soft 17')).toBeInTheDocument();
+
+    // Stand on 3-card Soft 17 vs 4 -> misplay alert explains D fallback to HIT
+    fireEvent.click(screen.getByRole('button', { name: /Stand \(S\)/i }));
+    expect(
+      screen.getByText(/Basic Strategy Tip \(Soft 17 vs 4\): Recommended HIT/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Chart play is D \(Double, else Hit\)/i).length
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/3-card hand/i).length).toBeGreaterThanOrEqual(1);
+
+    // View on Chart shows explicit D fallback label and distinct D / Ds legend chips
+    fireEvent.click(screen.getByRole('button', { name: /View on Chart/i }));
+    expect(screen.getByText(/Chart Play: D \(Double, else Hit → HIT\)/i)).toBeInTheDocument();
+    expect(screen.getByText('D = Double (else Hit)')).toBeInTheDocument();
+    expect(screen.getByText('Ds = Double (else Stand)')).toBeInTheDocument();
+  });
 });

@@ -493,7 +493,8 @@ export function AcademyView({ completedLessons, onToggleLesson }: AcademyViewPro
                   <div className="chart-legend">
                     <span className="legend-chip cell-hit">H = Hit</span>
                     <span className="legend-chip cell-stand">S = Stand</span>
-                    <span className="legend-chip cell-double">D/Ds = Double</span>
+                    <span className="legend-chip cell-double">D = Double (else Hit)</span>
+                    <span className="legend-chip cell-double">Ds = Double (else Stand)</span>
                     <span className="legend-chip cell-split">P/Ph = Split</span>
                     <span className="legend-chip cell-surrender">Rh = Surrender (else Hit)</span>
                   </div>
