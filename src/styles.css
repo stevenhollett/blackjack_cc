@@ -205,6 +205,23 @@ body {
   color: var(--text-secondary);
 }
 
+.version-badge--btn {
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.version-badge--btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.version-badge--btn:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+
 .update-banner {
   display: flex;
   align-items: center;
@@ -2139,4 +2156,86 @@ body {
   justify-content: space-between;
   gap: 10px;
   padding-top: 4px;
+}
+
+/* v0.7.0 Version History Modal */
+.version-history-modal {
+  max-width: 720px;
+}
+
+.version-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.version-entry {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.version-entry--current {
+  border-color: rgba(46, 229, 157, 0.45);
+  background: rgba(46, 229, 157, 0.06);
+}
+
+.version-entry__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.version-entry__title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.version-entry__tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-strong);
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.version-current-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--emerald-dim);
+  color: var(--emerald);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.version-entry__title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.version-entry__highlights {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
 }

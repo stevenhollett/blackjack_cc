@@ -2,7 +2,7 @@
 
 Interactive web application built to teach, drill, and master Hi-Lo Blackjack card counting, True Count deck estimation, Basic Strategy, and Illustrious 18 + Fab 4 index deviations.
 
-**Version**: `0.6.0`
+**Version**: `0.7.0`
 
 ## Live Demo / GitHub Pages
 
@@ -65,18 +65,19 @@ npm run build
 ```text
 blackjack_cc/
 ├── public/
-│   └── version.json     # Deployed release version manifest (0.6.0)
+│   └── version.json     # Deployed release version manifest (0.7.0)
 ├── src/
 │   ├── engine/          # Pure TypeScript shoe, Hi-Lo counting, blackjack, and strategy engine
 │   │   └── __tests__/   # Vitest unit tests (18 tests across 4 suites)
-│   ├── components/      # React UI views, bug report modal, and card/discard components
+│   ├── components/      # React UI views, bug report modal, version history modal, and card/discard components
 │   ├── state/           # localStorage-backed trainer stats hook
 │   ├── App.tsx          # App shell, navigation, update banner, bug link, and version footer
 │   ├── bugReport.ts     # Screen capture, clipboard/download fallback, and GitHub issue URL builder
 │   ├── version.ts       # Version manifest fetch, semver comparison, and bug tracker URL
+│   ├── versionHistory.ts # Structured release changelog entries displayed in Version History modal
 │   └── styles.css       # Casino-slate & emerald dark theme
 ├── AGENTS.md            # Repository rules & guidelines
 ├── PROMPT_LOG.md        # Session & prompt history ($LOG_SESSION)
-├── VERSION              # Semantic version (0.6.0)
+├── VERSION              # Semantic version (0.7.0)
 └── package.json
 ```

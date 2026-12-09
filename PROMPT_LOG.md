@@ -129,3 +129,13 @@ This log tracks prompts, key decisions, tool actions, and turn summaries per the
   3. Wired pre-modal screen capture and `BugReportModal` into `src/App.tsx` (preserving standard `href` + `target="_blank"` semantics on the footer **Report Bug** link and adding `Escape` close + blob URL cleanup).
   4. Expanded `src/__tests__/VersionAndBugReport.test.tsx` to cover auto-captured screenshot preview, clipboard + GitHub issue URL submission, PNG download fallback, file upload attachment, and unchecking screenshot attachment.
   5. Bumped semantic version to `0.6.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.
+
+### Turn 12: Add Clickable Version History Modal (`v0.7.0`)
+- **Prompt**:
+  > Clicking on the version should bring up the version history
+- **Actions Taken**:
+  1. Created `src/versionHistory.ts` containing structured release entries (`v0.1.0` through `v0.7.0`) and `GITHUB_COMMITS_URL`.
+  2. Created `src/components/VersionHistoryModal.tsx` and added styles in `src/styles.css` for the clickable `.version-badge--btn` footer pill and the release history dialog (highlighting the current version and linking to the GitHub commit log).
+  3. Updated `src/App.tsx` to make the footer version badge a clickable button opening `VersionHistoryModal` and closing on `Escape`.
+  4. Updated `src/__tests__/VersionAndBugReport.test.tsx` to assert `VERSION_HISTORY[0].version === APP_VERSION` and test opening/closing the Version History modal from the footer badge.
+  5. Bumped semantic version to `0.7.0` across `VERSION`, `public/version.json`, `package.json`, `package-lock.json`, and `README.md`, verified `npm run test` and `npm run build`, and pushed to `origin`.

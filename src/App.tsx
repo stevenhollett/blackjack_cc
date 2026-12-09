@@ -18,6 +18,7 @@ import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { SpeedDrillView } from './components/SpeedDrillView';
 import { StrategyDrillView } from './components/StrategyDrillView';
 import { TrueCountDrillView } from './components/TrueCountDrillView';
+import { VersionHistoryModal } from './components/VersionHistoryModal';
 import {
   BugScreenshotAttachment,
   captureElementScreenshot,
@@ -58,6 +59,7 @@ export function App() {
   const [bugModalOpen, setBugModalOpen] = useState<boolean>(false);
   const [bugCapturing, setBugCapturing] = useState<boolean>(false);
   const [bugScreenshot, setBugScreenshot] = useState<BugScreenshotAttachment | null>(null);
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState<boolean>(false);
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const appShellRef = useRef<HTMLDivElement>(null);
@@ -142,6 +144,11 @@ export function App() {
           closeBugModal();
           return;
         }
+        if (versionHistoryOpen) {
+          e.preventDefault();
+          setVersionHistoryOpen(false);
+          return;
+        }
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
@@ -149,7 +156,7 @@ export function App() {
         return;
       }
 
-      if (bugModalOpen) return;
+      if (bugModalOpen || versionHistoryOpen) return;
       if (isEditableElement(e.target)) return;
 
       if (e.key === '?') {
@@ -189,7 +196,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bugModalOpen, closeBugModal, shortcutsOpen]);
+  }, [bugModalOpen, closeBugModal, shortcutsOpen, versionHistoryOpen]);
 
   const checkForUpdate = useCallback(async (signal?: AbortSignal, force = false) => {
     const now = Date.now();
@@ -405,6 +412,10 @@ export function App() {
         />
       )}
 
+      {versionHistoryOpen && (
+        <VersionHistoryModal onClose={() => setVersionHistoryOpen(false)} />
+      )}
+
       <footer className="app-footer">
         <span>
           CountEdge • Hi-Lo Advantage Play Trainer
@@ -423,7 +434,15 @@ export function App() {
             <Bug size={14} />
             <span>{bugCapturing && !bugModalOpen ? 'Capturing...' : 'Report Bug'}</span>
           </a>
-          <span className="version-badge mono">v{APP_VERSION}</span>
+          <button
+            type="button"
+            className="version-badge version-badge--btn mono"
+            title="View version history"
+            aria-label={`Version v${APP_VERSION} — View version history`}
+            onClick={() => setVersionHistoryOpen(true)}
+          >
+            v{APP_VERSION}
+          </button>
         </div>
       </footer>
     </div>

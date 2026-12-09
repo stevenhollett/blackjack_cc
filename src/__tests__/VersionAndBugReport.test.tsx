@@ -5,6 +5,7 @@ import { App } from '../App';
 import * as bugReportModule from '../bugReport';
 import * as versionModule from '../version';
 import { APP_VERSION, BUG_REPORT_URL, isNewerVersion } from '../version';
+import { VERSION_HISTORY } from '../versionHistory';
 
 describe('Version check & Report Bug link', () => {
   beforeEach(() => {
@@ -18,15 +19,16 @@ describe('Version check & Report Bug link', () => {
 
   it('keeps public/version.json in sync with APP_VERSION and compares semver strictly', () => {
     expect(versionManifest.version).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('0.6.0');
+    expect(VERSION_HISTORY[0].version).toBe(APP_VERSION);
+    expect(APP_VERSION).toBe('0.7.0');
 
-    expect(isNewerVersion('0.6.1', '0.6.0')).toBe(true);
+    expect(isNewerVersion('0.7.1', '0.7.0')).toBe(true);
     expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
-    expect(isNewerVersion('v1.0.0', '0.6.0')).toBe(true);
+    expect(isNewerVersion('v1.0.0', '0.7.0')).toBe(true);
 
-    expect(isNewerVersion('0.6.0', '0.6.0')).toBe(false);
-    expect(isNewerVersion('0.5.9', '0.6.0')).toBe(false);
-    expect(isNewerVersion('invalid', '0.6.0')).toBe(false);
+    expect(isNewerVersion('0.7.0', '0.7.0')).toBe(false);
+    expect(isNewerVersion('0.6.9', '0.7.0')).toBe(false);
+    expect(isNewerVersion('invalid', '0.7.0')).toBe(false);
   });
 
   it('renders an external Report Bug link in the footer pointing to GitHub issues', () => {
@@ -77,7 +79,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:mock-screenshot',
-      filename: 'countedge-bug-v0.6.0.png',
+      filename: 'countedge-bug-v0.7.0.png',
       source: 'captured',
     };
     const captureSpy = vi
@@ -123,7 +125,7 @@ describe('Version check & Report Bug link', () => {
     const fakeAttachment: bugReportModule.BugScreenshotAttachment = {
       blob: new Blob(['png-bytes'], { type: 'image/png' }),
       previewUrl: 'blob:fallback-screenshot',
-      filename: 'countedge-bug-v0.6.0.png',
+      filename: 'countedge-bug-v0.7.0.png',
       source: 'captured',
     };
     vi.spyOn(bugReportModule, 'captureElementScreenshot').mockResolvedValue(fakeAttachment);
@@ -179,5 +181,24 @@ describe('Version check & Report Bug link', () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
     const openedUrl = new URL(openSpy.mock.calls[0][0] as string);
     expect(openedUrl.searchParams.get('body')).not.toContain('## Screenshot');
+  });
+
+  it('opens the Version History modal when clicking the footer version badge and closes on Escape', () => {
+    render(<App />);
+
+    const versionButton = screen.getByRole('button', {
+      name: new RegExp(`Version v${APP_VERSION} — View version history`, 'i'),
+    });
+    fireEvent.click(versionButton);
+
+    const dialog = screen.getByRole('dialog', { name: /Version History/i });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Current');
+    expect(dialog).toHaveTextContent('Interactive Version History');
+    expect(dialog).toHaveTextContent('v0.6.0');
+    expect(dialog).toHaveTextContent('v0.1.0');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Version History/i })).not.toBeInTheDocument();
   });
 });
